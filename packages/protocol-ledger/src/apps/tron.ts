@@ -10,7 +10,7 @@ import {
   type FamilySpec,
 } from './generic';
 import { encodePubAndAddress, tronBase58 } from './addresses';
-import { concatBytes } from '../bytes';
+import { concatBytes, readU32BE } from '../bytes';
 import { derivePrivateKeyFromSeed, seedFor, signSecp256k1Recoverable } from '../crypto';
 import { encodeResponse, pathToString, SW_DENY, SW_OK, SW_WRONG_LENGTH, type Apdu } from '../apdu';
 
@@ -20,6 +20,28 @@ export type TronSession = FamilySession;
  * CLA/INS from @ledgerhq/hw-app-trx `Trx.ts` (Ledger Live develop).
  * SIGN chunking uses P1 startBytes (0x10/0x00/0x80/0x90), not P2 bit 0x02.
  */
+const TRON_APP_0_8_3 = '0.8.3';
+
+function reportedTronVersion(): string {
+  return catalogVersion('tron', '0.8.3');
+}
+
+function compareAppVersion(a: string, b: string): number {
+  const av = a.split('.').map((part) => Number.parseInt(part, 10) || 0);
+  const bv = b.split('.').map((part) => Number.parseInt(part, 10) || 0);
+  for (let i = 0; i < 3; i += 1) {
+    const diff = (av[i] ?? 0) - (bv[i] ?? 0);
+    if (diff !== 0) {
+      return diff;
+    }
+  }
+  return 0;
+}
+
+function tronAppAtLeast(min: string): boolean {
+  return compareAppVersion(reportedTronVersion(), min) >= 0;
+}
+
 function spec(): FamilySpec {
   return {
     name: 'Tron',
@@ -27,17 +49,19 @@ function spec(): FamilySpec {
     versionIns: [0x06],
     pubkeyIns: [0x02],
     // ADDRESS 02, SIGN 04, SIGN_HASH 05, SIGN_MESSAGE 08.
-    // ECDH 0A and TIP-712 0C are handled below.
-    signIns: [0x04, 0x05, 0x08],
+    // ECDH 0A and TIP-712 0C are handled below. ≥ 0.8.3 personal-message is
+    // handled in this file so it does not share pendingSign with SIGN.
+    signIns: tronAppAtLeast(TRON_APP_0_8_3) ? [0x04, 0x05] : [0x04, 0x05, 0x08],
     curve: 'secp256k1',
     versionBytes: () => {
-      const version = versionTriple(catalogVersion('tron', '0.8.3'));
+      const version = versionTriple(reportedTronVersion());
       return Uint8Array.of(0x00, version[0]!, version[1]!, version[2]!);
     },
     encodePubkey: (publicKey) => encodePubAndAddress(publicKey, tronBase58(publicKey)),
     hashForSign: (message) => keccak_256(message),
     preview: previewTronTransfer,
     chunkMode: 'p1-tron',
+    strictTronChunkStart: tronAppAtLeast(TRON_APP_0_8_3),
   };
 }
 
@@ -49,19 +73,72 @@ const SW_SECURITY_STATUS = 0x6982;
 const TRON_PURPOSE = 0x8000002c;
 const TRON_COIN_TYPE = 0x800000c3;
 const TIP712_MAGIC = Uint8Array.of(0x19, 0x01);
+/** `sign_personal_message.c` SIGN_MAGIC, not including the C NUL. */
+const TRON_PERSONAL_MAGIC = new TextEncoder().encode('\x19TRON Signed Message:\n');
+const INS_SIGN = 0x04;
+const INS_SIGN_HASH = 0x05;
+const INS_PERSONAL = 0x08;
+const INS_ECDH = 0x0a;
+const INS_TIP712 = 0x0c;
+const P1_FIRST = 0x00;
+const P1_SIGN = 0x10;
+const P1_MORE = 0x80;
+const P1_TRC10_NAME = 0xa0;
+
+function isTronSigningIns(ins: number): boolean {
+  return ins === INS_SIGN || ins === INS_SIGN_HASH || ins === INS_PERSONAL || ins === INS_ECDH || ins === INS_TIP712;
+}
+
+/**
+ * 0.8.3 `dispatcher.c`: a signing INS aborts any multi-APDU session of another
+ * signing command (`terminate_signing_session` / `reset_personal_message_session`).
+ */
+function abortOtherTronSessions(ins: number, session: TronSession): void {
+  if (!isTronSigningIns(ins)) {
+    return;
+  }
+  if (ins !== INS_SIGN) {
+    session.pendingSign = undefined;
+  }
+  if (ins !== INS_PERSONAL) {
+    session.tronPersonal = undefined;
+  }
+}
 
 export function handleTronApdu(apdu: Apdu, ctx: FamilyContext, session: TronSession) {
-  if (apdu.ins === 0x0a) {
+  if (tronAppAtLeast(TRON_APP_0_8_3)) {
+    abortOtherTronSessions(apdu.ins, session);
+    if (apdu.ins === INS_PERSONAL) {
+      return handleTronPersonalMessage(apdu, ctx, session);
+    }
+    if ((apdu.ins === INS_SIGN || apdu.ins === INS_SIGN_HASH) && apdu.p2 !== 0x00) {
+      return encodeResponse(new Uint8Array(), SW_INCORRECT_P1P2);
+    }
+    if (apdu.ins === INS_SIGN_HASH && apdu.p1 !== 0x00) {
+      return encodeResponse(new Uint8Array(), SW_INCORRECT_P1P2);
+    }
+    if (apdu.ins === INS_SIGN && (apdu.p1 & 0xf0) === P1_TRC10_NAME) {
+      // `sign.c` default contractType on P1_TRC10_NAME is E_INCORRECT_DATA.
+      // 0.8.3 USTREAM_FAULT / rejected-chunk teardown ends the session so MORE
+      // cannot continue (`terminate_signing_session`).
+      session.pendingSign = undefined;
+      return encodeResponse(new Uint8Array(), SW_INCORRECT_DATA);
+    }
+    if (apdu.ins === INS_SIGN && apdu.p1 !== P1_FIRST && apdu.p1 !== P1_SIGN && !session.pendingSign) {
+      return encodeResponse(new Uint8Array(), SW_INCORRECT_P1P2);
+    }
+  }
+  if (apdu.ins === INS_ECDH) {
     return handleTronEcdh(apdu, ctx);
   }
-  if (apdu.ins === 0x0c) {
+  if (apdu.ins === INS_TIP712) {
     return handleTronTip712(apdu, ctx);
   }
   if (spec().pubkeyIns.includes(apdu.ins)) {
     return handleFamilyApdu({ ...apdu, p1: 0x00 }, spec(), ctx, session);
   }
   // SIGN_HASH (05): path||32-byte hash — treat payload as already hashed (identity).
-  if (apdu.ins === 0x05) {
+  if (apdu.ins === INS_SIGN_HASH) {
     const hashSpec: FamilySpec = {
       ...spec(),
       hashForSign: (message) => (message.length === 32 ? message : keccak_256(message)),
@@ -70,6 +147,87 @@ export function handleTronApdu(apdu: Apdu, ctx: FamilyContext, session: TronSess
     return handleFamilyApdu(apdu, hashSpec, ctx, session);
   }
   return handleFamilyApdu(apdu, spec(), ctx, session);
+}
+
+/**
+ * INS `08` ≥ 0.8.3. `sign_personal_message.c`: P2 first (`E_INCORRECT_P1_P2`);
+ * own unsigned `remaining` counter; `%u` ASCII length in the keccak prefix;
+ * overflow / leftover session cleanup. Path is committed only after the length
+ * field is present.
+ */
+async function handleTronPersonalMessage(
+  apdu: Apdu,
+  ctx: FamilyContext,
+  session: TronSession,
+): Promise<Uint8Array> {
+  if (apdu.p2 !== 0x00) {
+    return encodeResponse(new Uint8Array(), SW_INCORRECT_P1P2);
+  }
+  if (apdu.p1 === P1_FIRST || apdu.p1 === P1_SIGN) {
+    const parsed = readTronPath(apdu.data);
+    if (!parsed) {
+      session.tronPersonal = undefined;
+      return encodeResponse(new Uint8Array(), SW_INCORRECT_BIP32_PATH);
+    }
+    if (parsed.rest.length < 4) {
+      session.tronPersonal = undefined;
+      return encodeResponse(new Uint8Array(), SW_WRONG_LENGTH);
+    }
+    const remaining = readU32BE(parsed.rest, 0);
+    const chunk = parsed.rest.subarray(4);
+    session.tronPersonal = {
+      path: pathToString(parsed.components),
+      remaining,
+      declared: remaining,
+      payload: new Uint8Array(),
+    };
+    return appendTronPersonal(ctx, session, chunk);
+  }
+  if (apdu.p1 !== P1_MORE || !session.tronPersonal) {
+    return encodeResponse(new Uint8Array(), SW_INCORRECT_P1P2);
+  }
+  return appendTronPersonal(ctx, session, apdu.data);
+}
+
+async function appendTronPersonal(
+  ctx: FamilyContext,
+  session: TronSession,
+  chunk: Uint8Array,
+): Promise<Uint8Array> {
+  const pending = session.tronPersonal;
+  if (!pending) {
+    return encodeResponse(new Uint8Array(), SW_INCORRECT_P1P2);
+  }
+  if (chunk.length > pending.remaining) {
+    session.tronPersonal = undefined;
+    return encodeResponse(new Uint8Array(), SW_WRONG_LENGTH);
+  }
+  pending.payload = concatBytes(pending.payload, chunk);
+  pending.remaining -= chunk.length;
+  if (pending.remaining !== 0) {
+    return encodeResponse(new Uint8Array(), SW_OK);
+  }
+  const path = pending.path;
+  const message = pending.payload;
+  const declared = pending.declared >>> 0;
+  session.tronPersonal = undefined;
+  const ok = await ctx.confirmation.confirm({
+    brand: 'ledger',
+    kind: 'sign',
+    title: 'Sign Tron message',
+    path,
+    message: `Sign Tron message\n${path}`,
+    rawPayload: message,
+  });
+  if (!ok) {
+    return encodeResponse(new Uint8Array(), SW_DENY);
+  }
+  const digest = keccak_256(
+    concatBytes(TRON_PERSONAL_MAGIC, new TextEncoder().encode(String(declared)), message),
+  );
+  const seed = await seedFor(ctx.confirmation, ctx.slotId, ctx.entropy, ctx.backup ?? 'bip39');
+  const signature = signSecp256k1Recoverable(derivePrivateKeyFromSeed(seed, path), digest);
+  return encodeResponse(signature, SW_OK);
 }
 
 type TronPath = { components: number[]; rest: Uint8Array };

@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Version 1.1.9 (build 15)** · [YSK Limited](https://ysk.hk) · [Product page](https://ysk.hk/products/ysk-cold-wallet-simulator)
+**Version 1.1.12 (build 18)** · [YSK Limited](https://ysk.hk) · [Product page](https://ysk.hk/products/ysk-cold-wallet-simulator)
 
 [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) · [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) · [APK](https://ysk.hk/downloads/CWS-1.1.6-12.apk)
 
@@ -28,7 +28,7 @@ CWS is a simulator. It is not a secure element. Ledger, Trezor, and OneKey do no
 
 ## Downloads
 
-Version 1.1.9 (build 15). It keeps the 1.1.8 Trezor 2.13.1 baseline and matches Ledger Ethereum app 1.24.0 SIGN_TX RLP rejects (including integer leading zeros), personal-sign u32 lengths, and EIP-712 V2 isolation / Ether Mail hash-and-sign. Seeds are not absolutely safe.
+Version 1.1.12 (build 18). It keeps the 1.1.8 Trezor 2.13.1 baseline and matches Ledger Avalanche app 1.4.24 path roots (`44'/9000'` and `44'/60'`, five-component cap) and Ledger Tron app 0.8.3 session abort / P2 / unsigned personal-message length. Seeds are not absolutely safe.
 
 [GitHub Release v1.1.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.1.0) is the only tag. It is notes only: no APK, IPA, or desktop package is attached. Later notes do not attach binaries either. See [docs/releases/README.md](docs/releases/README.md).
 
@@ -43,7 +43,7 @@ Version 1.1.9 (build 15). It keeps the 1.1.8 Trezor 2.13.1 baseline and matches 
 
 Virtual HID exists for Linux (`/dev/uhid`, including the Ubuntu package) and for the macOS CWS Proxy app. It is not implemented for Windows.
 
-Product version **1.1.9** and build **15** come from `apps/mobile/app.json` (`version`, `versionCode`, `buildNumber`). Expo prebuild writes the Android `versionName` / `versionCode` and the iOS `CFBundleShortVersionString` / `CFBundleVersion`. Workspace packages that ship with the app are version `1.1.9`. The macOS proxy marketing version and build are **1.1.9 (build 15)** (`MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in the Xcode project).
+Product version **1.1.12** and build **18** come from `apps/mobile/app.json` (`version`, `versionCode`, `buildNumber`). Expo prebuild writes the Android `versionName` / `versionCode` and the iOS `CFBundleShortVersionString` / `CFBundleVersion`. Workspace packages that ship with the app are version `1.1.12`. The macOS proxy marketing version and build are **1.1.12 (build 18)** (`MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in the Xcode project).
 
 ## Quick start
 
@@ -212,6 +212,7 @@ What was run, and what was not, is in [docs/testing.md](docs/testing.md). In Oct
 | [docs/security.md](docs/security.md) | Public security statement |
 | [docs/testing.md](docs/testing.md) | What was tested, and what was not |
 | [docs/releases/README.md](docs/releases/README.md) | Release notes index |
+| [docs/releases/1.1.12.md](docs/releases/1.1.12.md) | Bilingual notes for 1.1.12 (build 18) |
 | [docs/releases/1.1.9.md](docs/releases/1.1.9.md) | Bilingual notes for 1.1.9 (build 15) |
 | [docs/releases/1.1.7.md](docs/releases/1.1.7.md) | Bilingual notes for 1.1.7 (build 13) |
 | [docs/releases/1.1.6.md](docs/releases/1.1.6.md) | Bilingual notes for 1.1.6 (build 12) |

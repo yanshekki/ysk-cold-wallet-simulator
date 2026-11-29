@@ -3,11 +3,13 @@ import { blake2b } from '@noble/hashes/blake2b';
 import { keccak_256, sha3_256 } from '@noble/hashes/sha3';
 import { mnemonicToEntropy } from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   LEDGER_MODELS,
   ONEKEY_MODELS,
   TREZOR_MODELS,
+  resetLedgerVersionPicks,
+  setLedgerVersionPicks,
   wrapPrefixedHid,
   type ConfirmationPort,
 } from '@cws/contracts';
@@ -63,6 +65,10 @@ import { bleToHandler, memoryHidPair } from './ports';
 
 const FOUNDATION = 'test test test test test test test test test test test junk';
 const EXPECTED_ADDRESS = 'f39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
+
+afterEach(() => {
+  resetLedgerVersionPicks();
+});
 
 function entropy(): Uint8Array {
   return mnemonicToEntropy(FOUNDATION, wordlist);
@@ -706,6 +712,34 @@ describe('attachLedger', () => {
     await adapter.idle();
     const body = Array.from(unwrapHidReports(replies).payload, (b) => String.fromCharCode(b)).join('');
     expect(body).toContain('Avalanche');
+    adapter.close();
+  });
+
+  it('returns 6700 over HID for a 6-component Avalanche GET_ADDR when 1.4.24 is picked', async () => {
+    setLedgerVersionPicks({ avalanche: '1.4.24' });
+    const device = new LedgerProtocolHandler({
+      model: LEDGER_MODELS.find((item) => item.id === 'nano-x')!,
+      confirmation: autoConfirm(),
+      slotId: 'slot',
+      entropy: entropy(),
+    });
+    device.setApp('avalanche');
+    const path = [0x8000002c, 0x80002328, 0x80000000, 0, 0, 0];
+    const data: number[] = [0, 0, path.length];
+    for (const component of path) {
+      data.push((component >>> 24) & 0xff, (component >>> 16) & 0xff, (component >>> 8) & 0xff, component & 0xff);
+    }
+    const { host, gadget } = memoryHidPair();
+    const ble = bleToHandler(device, (framed) => splitFramedPackets(framed, DEFAULT_MTU));
+    const adapter = attachLedger(gadget, ble, DEFAULT_MTU, () => undefined);
+    const replies: Uint8Array[] = [];
+    host.onInput((report) => replies.push(report));
+    for (const report of wrapHidApdu(Uint8Array.of(0x80, 0x02, 0x00, 0x00, data.length, ...data))) {
+      host.write(report);
+    }
+    await adapter.idle();
+    const payload = unwrapHidReports(replies).payload;
+    expect((payload[payload.length - 2]! << 8) | payload[payload.length - 1]!).toBe(0x6700);
     adapter.close();
   });
 
@@ -1565,6 +1599,75 @@ describe('attachLedger', () => {
     const expected = secp256k1.getSharedSecret(derivePrivateKey(entropy(), "m/44'/195'/0'/0/0"), peer, false);
     expect(Array.from(payload.subarray(0, 65))).toEqual(Array.from(expected));
     expect((payload[payload.length - 2] << 8) | payload[payload.length - 1]).toBe(SW_OK);
+    adapter.close();
+  });
+
+  it('returns 6B00 over HID for Tron SIGN with P2 set when 0.8.3 is picked', async () => {
+    setLedgerVersionPicks({ tron: '0.8.3' });
+    const device = new LedgerProtocolHandler({
+      model: LEDGER_MODELS.find((item) => item.id === 'nano-x')!,
+      confirmation: autoConfirm(),
+      slotId: 'slot',
+      entropy: entropy(),
+    });
+    device.setApp('tron');
+    const path = [0x8000002c, 0x800000c3, 0x80000000, 0, 0];
+    const data: number[] = [path.length];
+    for (const component of path) {
+      data.push((component >>> 24) & 0xff, (component >>> 16) & 0xff, (component >>> 8) & 0xff, component & 0xff);
+    }
+    data.push(0x0a, 0x02, 0xf5, 0x94);
+    const { host, gadget } = memoryHidPair();
+    const ble = bleToHandler(device, (framed) => splitFramedPackets(framed, DEFAULT_MTU));
+    const adapter = attachLedger(gadget, ble, DEFAULT_MTU, () => undefined);
+    const replies: Uint8Array[] = [];
+    host.onInput((report) => replies.push(report));
+    for (const report of wrapHidApdu(Uint8Array.of(0xe0, 0x04, 0x10, 0x01, data.length, ...data))) {
+      host.write(report);
+    }
+    await adapter.idle();
+    const payload = unwrapHidReports(replies).payload;
+    expect((payload[payload.length - 2]! << 8) | payload[payload.length - 1]!).toBe(0x6b00);
+    adapter.close();
+  });
+
+  it('forwards Tron TIP-712 after an open SIGN session without leaking the previous payload', async () => {
+    setLedgerVersionPicks({ tron: '0.8.3' });
+    const device = new LedgerProtocolHandler({
+      model: LEDGER_MODELS.find((item) => item.id === 'nano-x')!,
+      confirmation: autoConfirm(),
+      slotId: 'slot',
+      entropy: entropy(),
+    });
+    device.setApp('tron');
+    const path = [0x8000002c, 0x800000c3, 0x80000000, 0, 0];
+    const pathBytes: number[] = [path.length];
+    for (const component of path) {
+      pathBytes.push((component >>> 24) & 0xff, (component >>> 16) & 0xff, (component >>> 8) & 0xff, component & 0xff);
+    }
+    const { host, gadget } = memoryHidPair();
+    const ble = bleToHandler(device, (framed) => splitFramedPackets(framed, DEFAULT_MTU));
+    const adapter = attachLedger(gadget, ble, DEFAULT_MTU, () => undefined);
+    const replies: Uint8Array[] = [];
+    host.onInput((report) => replies.push(report));
+    const first = [...pathBytes, 0x0a, 0x02, 0xf5, 0x94];
+    for (const report of wrapHidApdu(Uint8Array.of(0xe0, 0x04, 0x00, 0x00, first.length, ...first))) {
+      host.write(report);
+    }
+    await adapter.idle();
+    replies.length = 0;
+    const domain = new Array(32).fill(0x11);
+    const message = new Array(32).fill(0x22);
+    const tip = [...pathBytes, ...domain, ...message];
+    for (const report of wrapHidApdu(Uint8Array.of(0xe0, 0x0c, 0x00, 0x00, tip.length, ...tip))) {
+      host.write(report);
+    }
+    await adapter.idle();
+    const payload = unwrapHidReports(replies).payload;
+    const digest = keccak_256(Uint8Array.of(0x19, 0x01, ...domain, ...message));
+    const expected = signSecp256k1Recoverable(derivePrivateKey(entropy(), "m/44'/195'/0'/0/0"), digest);
+    expect(Array.from(payload.subarray(0, 65))).toEqual(Array.from(expected));
+    expect((payload[payload.length - 2]! << 8) | payload[payload.length - 1]!).toBe(SW_OK);
     adapter.close();
   });
 
