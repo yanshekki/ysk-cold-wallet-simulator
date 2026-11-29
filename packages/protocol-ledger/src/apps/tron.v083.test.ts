@@ -76,20 +76,27 @@ describe('Ledger Tron 0.8.3 session and P2 guards', () => {
     expect(Array.from(reply!.subarray(0, 4))).toEqual([0x00, 0, 8, 3]);
   });
 
-  it('rejects SIGN P2 before parsing with 6B00 when ≥ 0.8.3', async () => {
-    setLedgerVersionPicks({ tron: '0.8.3' });
-    const data = concatBytes(encodePath(TRON_PATH), SIGN_BODY);
-    const reply = await handleTronApdu(parseApdu(encodeApdu(0xe0, 0x04, 0x10, 0x01, data)), tronCtx(), {});
-    expect(statusWord(reply!)).toBe(SW_INCORRECT_P1P2);
-    expect(reply!.length).toBe(2);
-  });
+  it.each(['0.8.3', '0.7.10'] as const)(
+    'rejects SIGN P2 before parsing with 6B00 when %s is picked',
+    async (version) => {
+      setLedgerVersionPicks({ tron: version });
+      const data = concatBytes(encodePath(TRON_PATH), SIGN_BODY);
+      const reply = await handleTronApdu(parseApdu(encodeApdu(0xe0, 0x04, 0x10, 0x01, data)), tronCtx(), {});
+      expect(statusWord(reply!)).toBe(SW_INCORRECT_P1P2);
+      expect(reply!.length).toBe(2);
+    },
+  );
 
-  it('still signs when P2 is non-zero before 0.8.3', async () => {
-    const data = concatBytes(encodePath(TRON_PATH), SIGN_BODY);
-    const reply = await handleTronApdu(parseApdu(encodeApdu(0xe0, 0x04, 0x10, 0x01, data)), tronCtx(), {});
-    expect(statusWord(reply!)).toBe(SW_OK);
-    expect(reply!.length).toBe(67);
-  });
+  it.each(['0.8.3', '0.7.10'] as const)(
+    'rejects SIGN_HASH P2 before parsing with 6B00 when %s is picked',
+    async (version) => {
+      setLedgerVersionPicks({ tron: version });
+      const data = concatBytes(encodePath(TRON_PATH), new Uint8Array(32));
+      const reply = await handleTronApdu(parseApdu(encodeApdu(0xe0, 0x05, 0x00, 0x01, data)), tronCtx(), {});
+      expect(statusWord(reply!)).toBe(SW_INCORRECT_P1P2);
+      expect(reply!.length).toBe(2);
+    },
+  );
 
   it('does not leak a SIGN payload into TIP-712 started mid-session', async () => {
     setLedgerVersionPicks({ tron: '0.8.3' });
@@ -190,7 +197,35 @@ describe('Ledger Tron 0.8.3 session and P2 guards', () => {
     expect(statusWord(leftover!)).toBe(SW_INCORRECT_P1P2);
   });
 
-  it('ends the SIGN session on a rejected TRC10 chunk so the next MORE fails until FIRST', async () => {
+  it.each(['0.8.3', '0.7.10'] as const)(
+    'keeps the SIGN session after a rejected TRC10-name chunk when %s is picked',
+    async (version) => {
+      setLedgerVersionPicks({ tron: version });
+      const session: TronSession = {};
+      const ctx = tronCtx();
+      const first = await handleTronApdu(
+        parseApdu(encodeApdu(0xe0, 0x04, 0x00, 0x00, concatBytes(encodePath(TRON_PATH), SIGN_BODY))),
+        ctx,
+        session,
+      );
+      expect(statusWord(first!)).toBe(SW_OK);
+      const rejected = await handleTronApdu(
+        parseApdu(encodeApdu(0xe0, 0x04, 0xa0, 0x00, Uint8Array.of(0x01))),
+        ctx,
+        session,
+      );
+      expect(statusWord(rejected!)).toBe(SW_INCORRECT_DATA);
+      const more = await handleTronApdu(
+        parseApdu(encodeApdu(0xe0, 0x04, 0x80, 0x00, SIGN_BODY)),
+        ctx,
+        session,
+      );
+      expect(statusWord(more!)).toBe(SW_OK);
+      expect(more!.length).toBe(2);
+    },
+  );
+
+  it('ends the SIGN session on a stream-parser fault so the next MORE fails until FIRST', async () => {
     setLedgerVersionPicks({ tron: '0.8.3' });
     const session: TronSession = {};
     const ctx = tronCtx();
@@ -200,14 +235,15 @@ describe('Ledger Tron 0.8.3 session and P2 guards', () => {
       session,
     );
     expect(statusWord(first!)).toBe(SW_OK);
-    const rejected = await handleTronApdu(
-      parseApdu(encodeApdu(0xe0, 0x04, 0xa0, 0x00, Uint8Array.of(0x01))),
+    // Truncated protobuf field 1 (length 5, no payload): processTx pb_decode → USTREAM_FAULT.
+    const fault = await handleTronApdu(
+      parseApdu(encodeApdu(0xe0, 0x04, 0x80, 0x00, Uint8Array.of(0x0a, 0x05))),
       ctx,
       session,
     );
-    expect(statusWord(rejected!)).toBe(SW_INCORRECT_DATA);
+    expect(statusWord(fault!)).toBe(SW_INCORRECT_DATA);
     const more = await handleTronApdu(
-      parseApdu(encodeApdu(0xe0, 0x04, 0x80, 0x00, Uint8Array.of(0xaa))),
+      parseApdu(encodeApdu(0xe0, 0x04, 0x80, 0x00, SIGN_BODY)),
       ctx,
       session,
     );

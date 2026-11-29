@@ -26,7 +26,7 @@ CWS 是模擬器。它不是安全元件。Ledger、Trezor 及 OneKey 均未認�
 
 ## 下載
 
-版本 1.1.12（組建編號 18），保留 1.1.8 的 Trezor 2.13.1 基線，並對齊 Ledger Avalanche 應用程式 1.4.24 的路徑根（`44'/9000'` 與 `44'/60'`，五元件上限），以及 Ledger Tron 應用程式 0.8.3 的工作階段中止／P2／無符號 personal-message 長度。種子並非絕對安全。
+版本 1.1.12（組建編號 18），保留 1.1.8 的 Trezor 2.13.1 基線，並對齊 Ledger Avalanche 應用程式 1.4.24 的路徑根（`44'/9000'` 與 `44'/60'`，五元件上限），以及 Ledger Tron 的 SIGN／SIGN_HASH P2 與應用程式 0.8.3 的工作階段中止／無符號 personal-message 長度。種子並非絕對安全。
 
 [GitHub Release v1.1.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.1.0) 是唯一的標籤。該頁只有說明，沒有附上 APK、IPA 或桌面安裝包。其後的說明同樣沒有附上二進位檔。見 [releases/README.md](releases/README.md)。
 

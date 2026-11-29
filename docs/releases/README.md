@@ -12,7 +12,7 @@ Seeds are not absolutely safe. The public statement is [../security.md](../secur
 
 | Version | Note |
 | --- | --- |
-| 1.1.12 (build 18) | [1.1.12.md](1.1.12.md) — Ledger Avalanche 1.4.24 path roots; Tron 0.8.3 session / P2 / length |
+| 1.1.12 (build 18) | [1.1.12.md](1.1.12.md) — Ledger Avalanche 1.4.24 path roots; Tron SIGN P2 and 0.8.3 session / length |
 | 1.1.9 (build 15) | [1.1.9.md](1.1.9.md) — Ledger Ethereum 1.24.0 SIGN_TX RLP, personal-sign u32, EIP-712 V2 |
 | 1.1.8 (build 14) | [1.1.8.md](1.1.8.md) — Trezor 2.13.1 Solana v1 / sysvar; Ledger Cardano 8.0.11 address length |
 | 1.1.7 (build 13) | [1.1.7.md](1.1.7.md) — preparing-wallet overlay after OS authenticator |
@@ -40,7 +40,7 @@ Android 在 [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.c
 
 | 版本 | 說明 |
 | --- | --- |
-| 1.1.12（組建編號 18） | [1.1.12.md](1.1.12.md) — Ledger Avalanche 1.4.24 路徑根；Tron 0.8.3 工作階段／P2／長度 |
+| 1.1.12（組建編號 18） | [1.1.12.md](1.1.12.md) — Ledger Avalanche 1.4.24 路徑根；Tron SIGN P2 與 0.8.3 工作階段／長度 |
 | 1.1.9（組建編號 15） | [1.1.9.md](1.1.9.md) — Ledger Ethereum 1.24.0 SIGN_TX RLP、personal-sign u32、EIP-712 V2 |
 | 1.1.8（組建編號 14） | [1.1.8.md](1.1.8.md) — Trezor 2.13.1 Solana v1／sysvar；Ledger Cardano 8.0.11 地址長度 |
 | 1.1.7（組建編號 13） | [1.1.7.md](1.1.7.md) — 系統認證後的「正在準備錢包…」載入層 |

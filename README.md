@@ -28,7 +28,7 @@ CWS is a simulator. It is not a secure element. Ledger, Trezor, and OneKey do no
 
 ## Downloads
 
-Version 1.1.12 (build 18). It keeps the 1.1.8 Trezor 2.13.1 baseline and matches Ledger Avalanche app 1.4.24 path roots (`44'/9000'` and `44'/60'`, five-component cap) and Ledger Tron app 0.8.3 session abort / P2 / unsigned personal-message length. Seeds are not absolutely safe.
+Version 1.1.12 (build 18). It keeps the 1.1.8 Trezor 2.13.1 baseline and matches Ledger Avalanche app 1.4.24 path roots (`44'/9000'` and `44'/60'`, five-component cap) and Ledger Tron SIGN/SIGN_HASH P2 plus app 0.8.3 session abort / unsigned personal-message length. Seeds are not absolutely safe.
 
 [GitHub Release v1.1.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.1.0) is the only tag. It is notes only: no APK, IPA, or desktop package is attached. Later notes do not attach binaries either. See [docs/releases/README.md](docs/releases/README.md).
 

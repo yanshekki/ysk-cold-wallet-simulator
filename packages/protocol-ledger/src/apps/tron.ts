@@ -51,6 +51,7 @@ function spec(): FamilySpec {
     // ADDRESS 02, SIGN 04, SIGN_HASH 05, SIGN_MESSAGE 08.
     // ECDH 0A and TIP-712 0C are handled below. ≥ 0.8.3 personal-message is
     // handled in this file so it does not share pendingSign with SIGN.
+    // SIGN / SIGN_HASH P2 is checked for every modeled version (not 0.8.3-only).
     signIns: tronAppAtLeast(TRON_APP_0_8_3) ? [0x04, 0x05] : [0x04, 0x05, 0x08],
     curve: 'secp256k1',
     versionBytes: () => {
@@ -83,6 +84,7 @@ const INS_TIP712 = 0x0c;
 const P1_FIRST = 0x00;
 const P1_SIGN = 0x10;
 const P1_MORE = 0x80;
+const P1_LAST = 0x90;
 const P1_TRC10_NAME = 0xa0;
 
 function isTronSigningIns(ins: number): boolean {
@@ -111,21 +113,33 @@ export function handleTronApdu(apdu: Apdu, ctx: FamilyContext, session: TronSess
     if (apdu.ins === INS_PERSONAL) {
       return handleTronPersonalMessage(apdu, ctx, session);
     }
-    if ((apdu.ins === INS_SIGN || apdu.ins === INS_SIGN_HASH) && apdu.p2 !== 0x00) {
-      return encodeResponse(new Uint8Array(), SW_INCORRECT_P1P2);
-    }
-    if (apdu.ins === INS_SIGN_HASH && apdu.p1 !== 0x00) {
-      return encodeResponse(new Uint8Array(), SW_INCORRECT_P1P2);
-    }
-    if (apdu.ins === INS_SIGN && (apdu.p1 & 0xf0) === P1_TRC10_NAME) {
-      // `sign.c` default contractType on P1_TRC10_NAME is E_INCORRECT_DATA.
-      // 0.8.3 USTREAM_FAULT / rejected-chunk teardown ends the session so MORE
-      // cannot continue (`terminate_signing_session`).
-      session.pendingSign = undefined;
-      return encodeResponse(new Uint8Array(), SW_INCORRECT_DATA);
-    }
+  }
+  // `handleSign` / `handleSignByHash` (`sign.c`, `sign_txn_hash.c`): P2 must be
+  // 0x00 before parsing. Present on firmware tags from
+  // `stax_1.11.0_0.7.10_sdk_v27.1.1` through `stax_1.11.0_0.8.3_sdk_v27.2.0`.
+  if ((apdu.ins === INS_SIGN || apdu.ins === INS_SIGN_HASH) && apdu.p2 !== 0x00) {
+    return encodeResponse(new Uint8Array(), SW_INCORRECT_P1P2);
+  }
+  if (apdu.ins === INS_SIGN_HASH && apdu.p1 !== 0x00) {
+    return encodeResponse(new Uint8Array(), SW_INCORRECT_P1P2);
+  }
+  if (apdu.ins === INS_SIGN && (apdu.p1 & 0xf0) === P1_TRC10_NAME) {
+    // `sign.c` P1_TRC10_NAME: parseTokenName / parseExchange failure and the
+    // default contractType branch return E_INCORRECT_DATA and do not call
+    // terminate_signing_session. CWS has no TRC10 token catalog, so unmatched
+    // 0xA0 is 6A80 and pendingSign stays.
+    return encodeResponse(new Uint8Array(), SW_INCORRECT_DATA);
+  }
+  if (tronAppAtLeast(TRON_APP_0_8_3)) {
     if (apdu.ins === INS_SIGN && apdu.p1 !== P1_FIRST && apdu.p1 !== P1_SIGN && !session.pendingSign) {
       return encodeResponse(new Uint8Array(), SW_INCORRECT_P1P2);
+    }
+    if (apdu.ins === INS_SIGN && tronSignChunkIsStreamFault(apdu)) {
+      // 0.8.3 post-hash stream-parser switch: USTREAM_FAULT calls
+      // terminate_signing_session. Truncated protobuf wire is the host-visible
+      // processTx decode failure CWS can model without a token catalog.
+      session.pendingSign = undefined;
+      return encodeResponse(new Uint8Array(), SW_INCORRECT_DATA);
     }
   }
   if (apdu.ins === INS_ECDH) {
@@ -248,6 +262,98 @@ function readTronPath(data: Uint8Array): TronPath | undefined {
     );
   }
   return { components, rest: data.subarray(1 + count * 4) };
+}
+
+function tronSignWorkBuffer(apdu: Apdu): Uint8Array | undefined {
+  if (apdu.p1 === P1_FIRST || apdu.p1 === P1_SIGN) {
+    return readTronPath(apdu.data)?.rest;
+  }
+  if (apdu.p1 === P1_MORE || apdu.p1 === P1_LAST) {
+    return apdu.data;
+  }
+  return undefined;
+}
+
+/**
+ * `processTx` (`parse.c`) runs `pb_decode` on each SIGN chunk. A truncated or
+ * illegal protobuf wire encoding is `USTREAM_FAULT` (`E_INCORRECT_DATA`). Empty
+ * is `USTREAM_FINISHED`, not a fault.
+ */
+function tronSignChunkIsStreamFault(apdu: Apdu): boolean {
+  const body = tronSignWorkBuffer(apdu);
+  if (!body || body.length === 0) {
+    return false;
+  }
+  return !protobufWireComplete(body);
+}
+
+function protobufWireComplete(data: Uint8Array): boolean {
+  let offset = 0;
+  while (offset < data.length) {
+    const key = readProtobufVarint(data, offset);
+    if (!key) {
+      return false;
+    }
+    offset = key.next;
+    switch (key.value & 7) {
+      case 0: {
+        const value = readProtobufVarint(data, offset);
+        if (!value) {
+          return false;
+        }
+        offset = value.next;
+        break;
+      }
+      case 1:
+        if (offset + 8 > data.length) {
+          return false;
+        }
+        offset += 8;
+        break;
+      case 2: {
+        const length = readProtobufVarint(data, offset);
+        if (!length) {
+          return false;
+        }
+        offset = length.next;
+        if (offset + length.value > data.length) {
+          return false;
+        }
+        offset += length.value;
+        break;
+      }
+      case 5:
+        if (offset + 4 > data.length) {
+          return false;
+        }
+        offset += 4;
+        break;
+      default:
+        return false;
+    }
+  }
+  return true;
+}
+
+function readProtobufVarint(data: Uint8Array, offset: number): { value: number; next: number } | undefined {
+  let value = 0;
+  let shift = 0;
+  while (offset < data.length) {
+    const byte = data[offset]!;
+    offset += 1;
+    value += (byte & 0x7f) * 2 ** shift;
+    if (!Number.isSafeInteger(value)) {
+      return undefined;
+    }
+    if ((byte & 0x80) === 0) {
+      return { value, next: offset };
+    }
+    shift += 7;
+    if (shift > 63) {
+      return undefined;
+    }
+  }
+  return undefined;
 }
 
 /**

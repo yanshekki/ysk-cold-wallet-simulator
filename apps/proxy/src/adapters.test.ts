@@ -1602,34 +1602,37 @@ describe('attachLedger', () => {
     adapter.close();
   });
 
-  it('returns 6B00 over HID for Tron SIGN with P2 set when 0.8.3 is picked', async () => {
-    setLedgerVersionPicks({ tron: '0.8.3' });
-    const device = new LedgerProtocolHandler({
-      model: LEDGER_MODELS.find((item) => item.id === 'nano-x')!,
-      confirmation: autoConfirm(),
-      slotId: 'slot',
-      entropy: entropy(),
-    });
-    device.setApp('tron');
-    const path = [0x8000002c, 0x800000c3, 0x80000000, 0, 0];
-    const data: number[] = [path.length];
-    for (const component of path) {
-      data.push((component >>> 24) & 0xff, (component >>> 16) & 0xff, (component >>> 8) & 0xff, component & 0xff);
-    }
-    data.push(0x0a, 0x02, 0xf5, 0x94);
-    const { host, gadget } = memoryHidPair();
-    const ble = bleToHandler(device, (framed) => splitFramedPackets(framed, DEFAULT_MTU));
-    const adapter = attachLedger(gadget, ble, DEFAULT_MTU, () => undefined);
-    const replies: Uint8Array[] = [];
-    host.onInput((report) => replies.push(report));
-    for (const report of wrapHidApdu(Uint8Array.of(0xe0, 0x04, 0x10, 0x01, data.length, ...data))) {
-      host.write(report);
-    }
-    await adapter.idle();
-    const payload = unwrapHidReports(replies).payload;
-    expect((payload[payload.length - 2]! << 8) | payload[payload.length - 1]!).toBe(0x6b00);
-    adapter.close();
-  });
+  it.each(['0.8.3', '0.7.10'] as const)(
+    'returns 6B00 over HID for Tron SIGN with P2 set when %s is picked',
+    async (version) => {
+      setLedgerVersionPicks({ tron: version });
+      const device = new LedgerProtocolHandler({
+        model: LEDGER_MODELS.find((item) => item.id === 'nano-x')!,
+        confirmation: autoConfirm(),
+        slotId: 'slot',
+        entropy: entropy(),
+      });
+      device.setApp('tron');
+      const path = [0x8000002c, 0x800000c3, 0x80000000, 0, 0];
+      const data: number[] = [path.length];
+      for (const component of path) {
+        data.push((component >>> 24) & 0xff, (component >>> 16) & 0xff, (component >>> 8) & 0xff, component & 0xff);
+      }
+      data.push(0x0a, 0x02, 0xf5, 0x94);
+      const { host, gadget } = memoryHidPair();
+      const ble = bleToHandler(device, (framed) => splitFramedPackets(framed, DEFAULT_MTU));
+      const adapter = attachLedger(gadget, ble, DEFAULT_MTU, () => undefined);
+      const replies: Uint8Array[] = [];
+      host.onInput((report) => replies.push(report));
+      for (const report of wrapHidApdu(Uint8Array.of(0xe0, 0x04, 0x10, 0x01, data.length, ...data))) {
+        host.write(report);
+      }
+      await adapter.idle();
+      const payload = unwrapHidReports(replies).payload;
+      expect((payload[payload.length - 2]! << 8) | payload[payload.length - 1]!).toBe(0x6b00);
+      adapter.close();
+    },
+  );
 
   it('forwards Tron TIP-712 after an open SIGN session without leaking the previous payload', async () => {
     setLedgerVersionPicks({ tron: '0.8.3' });
