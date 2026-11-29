@@ -120,6 +120,11 @@ export type FamilySession = {
    * The payload is hashed as a Wallet V4R2 cell, not as sha256 of the APDU.
    */
   tonPending?: { ins: number; path: string; payload: Uint8Array };
+  /**
+   * app-tron 0.8.3 `personal_msg_ctx` (`sign_personal_message.c`). Isolated from
+   * `pendingSign` so TIP-712 / ECDH / SIGN cannot leak a personal-message body.
+   */
+  tronPersonal?: { path: string; remaining: number; declared: number; payload: Uint8Array };
 };
 
 /**
@@ -163,6 +168,11 @@ export type FamilySpec = {
    * (ledger-cosmos process_chunk / Polkadot APDUSPEC).
    */
   signPathMode?: 'bip32-len' | 'zondax-fixed5';
+  /**
+   * app-tron 0.8.3: FIRST (`00`) / single (`10`) start a session. MORE without
+   * one is `E_INCORRECT_P1_P2`, not a new sign (`dispatcher.c` / `sign.c`).
+   */
+  strictTronChunkStart?: boolean;
 };
 
 const FAMILY_PATHS: Record<string, readonly ChainPathId[]> = {
@@ -543,11 +553,15 @@ function chunkStartsSign(
   p1: number,
   p2: number,
   session: FamilySession,
+  spec?: FamilySpec,
 ): boolean {
   switch (mode ?? 'p2-bit02') {
     case 'p1-xrp':
       return (p1 & 0x01) === 0;
     case 'p1-tron':
+      if (spec?.strictTronChunkStart) {
+        return p1 === 0x00 || p1 === 0x10;
+      }
       return p1 === 0x00 || p1 === 0x10 || !session.pendingSign;
     case 'p1-stellar':
       return (p1 & 0x80) === 0 || !session.pendingSign;
@@ -585,7 +599,7 @@ async function signPayload(
 ): Promise<Uint8Array | null> {
   const mode = spec.chunkMode;
   const hasMore = chunkHasMore(mode, apdu.p1, apdu.p2);
-  const starts = chunkStartsSign(mode, apdu.p1, apdu.p2, session);
+  const starts = chunkStartsSign(mode, apdu.p1, apdu.p2, session, spec);
   if (starts) {
     let path: string;
     let rest: Uint8Array;

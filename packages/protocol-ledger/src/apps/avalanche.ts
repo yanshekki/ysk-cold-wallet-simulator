@@ -54,6 +54,15 @@ const FUJI_C_CHAIN_LEDGER_ID = hexToBytes('7fc93d85c6d62c5b2ac0b519c87010ea52940
 
 const AVAX_PREFIX_DEPTH = 3;
 const AVAX_SUFFIX_DEPTH = 2;
+/** app-avalanche `coin.h` `HDPATH_LEN_DEFAULT` at v1.4.24 (and v1.4.22). */
+const HDPATH_LEN_DEFAULT = 5;
+const AVAX_PURPOSE = 0x8000002c;
+const AVAX_COIN_XP = 0x80002328;
+const AVAX_COIN_ETH = 0x8000003c;
+const HARDENED = 0x80000000;
+/** Zondax `ApduError::DataInvalid` / C `APDU_CODE_DATA_INVALID`. */
+const SW_DATA_INVALID = 0x6a80;
+const AVAX_APP_1_4_24 = '1.4.24';
 const EVM_EXPORT_TX = 0x00000001;
 const AVM_EXPORT_TX = 0x00000004;
 const PVM_EXPORT_TX = 0x00000012;
@@ -78,10 +87,92 @@ export type AvaxContext = {
   targetId: Uint8Array;
 };
 
+function reportedAvalancheVersion(): string {
+  return catalogVersion('avalanche', '1.4.23');
+}
+
+function compareAppVersion(a: string, b: string): number {
+  const av = a.split('.').map((part) => Number.parseInt(part, 10) || 0);
+  const bv = b.split('.').map((part) => Number.parseInt(part, 10) || 0);
+  for (let i = 0; i < 3; i += 1) {
+    const diff = (av[i] ?? 0) - (bv[i] ?? 0);
+    if (diff !== 0) {
+      return diff;
+    }
+  }
+  return 0;
+}
+
+function avalancheAppAtLeast(min: string): boolean {
+  return compareAppVersion(reportedAvalancheVersion(), min) >= 0;
+}
+
 export function avalancheVersionBytes(): Uint8Array {
-  const version = catalogVersion('avalanche', '1.4.23');
+  const version = reportedAvalancheVersion();
   const [major, minor, patch] = version.split('.').map((part) => Number.parseInt(part, 10) || 0);
   return Uint8Array.of(major & 0xff, minor & 0xff, patch & 0xff);
+}
+
+/**
+ * SIGN INIT uses C `extractHDPath` then `_set_root_path` → `verify_avax_root_path`
+ * (`app/src/apdu_handler.c`, `app/rust/src/ffi/context.rs`, `app/rust/src/handlers/avax.rs` v1.4.24).
+ * Depth above `HDPATH_LEN_DEFAULT` is `0x6700`. Any other root failure is `0x6A80`.
+ */
+function avaxSignRootStatus(components: number[]): number | null {
+  if (!avalancheAppAtLeast(AVAX_APP_1_4_24)) {
+    return null;
+  }
+  if (components.length > HDPATH_LEN_DEFAULT) {
+    return SW_WRONG_LENGTH;
+  }
+  return avaxRootContentsStatus(components) ?? (components.length === AVAX_PREFIX_DEPTH ? null : SW_DATA_INVALID);
+}
+
+/**
+ * SIGN_HASH FIRST uses Rust `verify_avax_root_path` directly (`sign_hash.rs`).
+ * Depth other than 3 is `WrongLength` (`0x6700`); coin / purpose / hardening is `DataInvalid`.
+ */
+function avaxHashRootStatus(components: number[]): number | null {
+  if (!avalancheAppAtLeast(AVAX_APP_1_4_24)) {
+    return null;
+  }
+  if (components.length !== AVAX_PREFIX_DEPTH) {
+    return SW_WRONG_LENGTH;
+  }
+  return avaxRootContentsStatus(components);
+}
+
+/**
+ * GET_ADDR / GET_XPUB: APDUSPEC 1.4.24 full path is capped at five, prefix is the
+ * three-hardened 44'/9000' or 44'/60' root.
+ */
+function avaxFullPathStatus(components: number[]): number | null {
+  if (!avalancheAppAtLeast(AVAX_APP_1_4_24)) {
+    return null;
+  }
+  if (components.length > HDPATH_LEN_DEFAULT) {
+    return SW_WRONG_LENGTH;
+  }
+  if (components.length < AVAX_PREFIX_DEPTH) {
+    return SW_WRONG_LENGTH;
+  }
+  return avaxRootContentsStatus(components.slice(0, AVAX_PREFIX_DEPTH));
+}
+
+function avaxRootContentsStatus(components: number[]): number | null {
+  if (components.length < AVAX_PREFIX_DEPTH) {
+    return SW_DATA_INVALID;
+  }
+  if (components[0] !== AVAX_PURPOSE) {
+    return SW_DATA_INVALID;
+  }
+  if (components[1] !== AVAX_COIN_XP && components[1] !== AVAX_COIN_ETH) {
+    return SW_DATA_INVALID;
+  }
+  if (components.slice(0, AVAX_PREFIX_DEPTH).some((value) => (value & HARDENED) === 0)) {
+    return SW_DATA_INVALID;
+  }
+  return null;
 }
 
 export function avalancheHash160(publicKey: Uint8Array): Uint8Array {
@@ -170,13 +261,20 @@ async function handleWalletId(apdu: Apdu, ctx: AvaxContext): Promise<Uint8Array>
 
 async function handleGetAddr(apdu: Apdu, ctx: AvaxContext): Promise<Uint8Array> {
   const ed25519 = apdu.p2 === P2_ED25519;
-  let parsed: { hrp: string; path: string; chain: AvaxChain };
+  let parsed: { hrp: string; path: string; chain: AvaxChain; components: number[] };
   try {
-    parsed = ed25519
-      ? { hrp: DEFAULT_HRP, path: parseBip32Path(apdu.data).path, chain: 'P-Chain' }
-      : parseHrChainPath(apdu.data);
+    if (ed25519) {
+      const bip32 = parseBip32Path(apdu.data);
+      parsed = { hrp: DEFAULT_HRP, path: bip32.path, chain: 'P-Chain', components: bip32.components };
+    } else {
+      parsed = parseHrChainPath(apdu.data);
+    }
   } catch {
     return encodeResponse(new Uint8Array(), SW_WRONG_LENGTH);
+  }
+  const pathSw = avaxFullPathStatus(parsed.components);
+  if (pathSw !== null) {
+    return encodeResponse(new Uint8Array(), pathSw);
   }
   parsed = { ...parsed, path: avaxPath(ctx, parsed.path) };
   if (apdu.p1 === P1_SHOW) {
@@ -207,6 +305,10 @@ async function handleGetXpub(apdu: Apdu, ctx: AvaxContext): Promise<Uint8Array> 
   } catch {
     return encodeResponse(new Uint8Array(), SW_WRONG_LENGTH);
   }
+  const pathSw = avaxFullPathStatus(parsed.components);
+  if (pathSw !== null) {
+    return encodeResponse(new Uint8Array(), pathSw);
+  }
   parsed = { ...parsed, path: avaxPath(ctx, parsed.path) };
   if (apdu.p1 === P1_SHOW) {
     const ok = await ctx.confirmation.confirm(
@@ -230,6 +332,10 @@ async function handleSignHash(apdu: Apdu, ctx: AvaxContext): Promise<Uint8Array>
       parsed = parseBip32Path(apdu.data);
     } catch {
       return encodeResponse(new Uint8Array(), SW_WRONG_LENGTH);
+    }
+    const pathSw = avaxHashRootStatus(parsed.components);
+    if (pathSw !== null) {
+      return encodeResponse(new Uint8Array(), pathSw);
     }
     if (parsed.rest.length < 32) {
       return encodeResponse(new Uint8Array(), SW_WRONG_LENGTH);
@@ -291,6 +397,11 @@ async function handleSignPayload(apdu: Apdu, ctx: AvaxContext, mode: 'tx' | 'msg
       parsed = parseBip32Path(apdu.data);
     } catch {
       return encodeResponse(new Uint8Array(), SW_WRONG_LENGTH);
+    }
+    const pathSw = avaxSignRootStatus(parsed.components);
+    if (pathSw !== null) {
+      clearAvaxSign(ctx);
+      return encodeResponse(new Uint8Array(), pathSw);
     }
     const path = avaxPath(ctx, parsed.path);
     if (pathDepth(path) !== AVAX_PREFIX_DEPTH) {
@@ -356,7 +467,12 @@ async function handleSignPayload(apdu: Apdu, ctx: AvaxContext, mode: 'tx' | 'msg
   return encodeResponse(new Uint8Array(), SW_OK);
 }
 
-function parseHrChainPath(data: Uint8Array): { hrp: string; path: string; chain: AvaxChain } {
+function parseHrChainPath(data: Uint8Array): {
+  hrp: string;
+  path: string;
+  chain: AvaxChain;
+  components: number[];
+} {
   if (data.length < 2) {
     throw new Error('truncated Avalanche address payload');
   }
@@ -373,7 +489,8 @@ function parseHrChainPath(data: Uint8Array): { hrp: string; path: string; chain:
   }
   const chainId = data.subarray(offset, offset + chainLen);
   offset += chainLen;
-  return { hrp, path: parseBip32Path(data.subarray(offset)).path, chain: avalancheChainLabel(chainId) };
+  const bip32 = parseBip32Path(data.subarray(offset));
+  return { hrp, path: bip32.path, chain: avalancheChainLabel(chainId), components: bip32.components };
 }
 
 function clearAvaxSign(ctx: AvaxContext): void {

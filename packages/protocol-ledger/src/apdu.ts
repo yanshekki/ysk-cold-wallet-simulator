@@ -60,7 +60,7 @@ export function pathToString(components: number[]): string {
   return `m/${parts.join('/')}`;
 }
 
-export function parseBip32Path(data: Uint8Array): { path: string; rest: Uint8Array } {
+export function parseBip32Path(data: Uint8Array): { path: string; rest: Uint8Array; components: number[] } {
   if (data.length < 1) {
     throw new Error('missing BIP32 path');
   }
@@ -83,7 +83,7 @@ export function parseBip32Path(data: Uint8Array): { path: string; rest: Uint8Arr
         0,
     );
   }
-  return { path: pathToString(components), rest: data.slice(needed) };
+  return { path: pathToString(components), rest: data.slice(needed), components };
 }
 
 /** Mysten / Ledger Sui `buildBip32KeyPayload` writes each component as little-endian u32. */

@@ -1,6 +1,6 @@
 # YSK Cold Wallet Simulator
 
-**版本 1.1.9（組建編號 15）** · [YSK Limited](https://ysk.hk) · [產品頁](https://ysk.hk/products/ysk-cold-wallet-simulator)
+**版本 1.1.12（組建編號 18）** · [YSK Limited](https://ysk.hk) · [產品頁](https://ysk.hk/products/ysk-cold-wallet-simulator)
 
 [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) · [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) · [APK](https://ysk.hk/downloads/CWS-1.1.6-12.apk)
 
@@ -26,7 +26,7 @@ CWS 是模擬器。它不是安全元件。Ledger、Trezor 及 OneKey 均未認�
 
 ## 下載
 
-版本 1.1.9（組建編號 15），保留 1.1.8 的 Trezor 2.13.1 基線，並對齊 Ledger Ethereum 應用程式 1.24.0 的 SIGN_TX RLP 拒絕（包括整數前導零）、personal-sign 完整 u32 長度，以及 EIP-712 V2 隔離／Ether Mail 雜湊簽署。種子並非絕對安全。
+版本 1.1.12（組建編號 18），保留 1.1.8 的 Trezor 2.13.1 基線，並對齊 Ledger Avalanche 應用程式 1.4.24 的路徑根（`44'/9000'` 與 `44'/60'`，五元件上限），以及 Ledger Tron 的 SIGN／SIGN_HASH P2 與應用程式 0.8.3 的工作階段中止／無符號 personal-message 長度。種子並非絕對安全。
 
 [GitHub Release v1.1.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.1.0) 是唯一的標籤。該頁只有說明，沒有附上 APK、IPA 或桌面安裝包。其後的說明同樣沒有附上二進位檔。見 [releases/README.md](releases/README.md)。
 
@@ -41,7 +41,7 @@ CWS 是模擬器。它不是安全元件。Ledger、Trezor 及 OneKey 均未認�
 
 虛擬 HID 在 Linux（`/dev/uhid`，包括 Ubuntu 安裝包）及 macOS 的 CWS Proxy 應用程式實現。Windows 沒有虛擬 HID。
 
-產品版本 **1.1.9** 與組建編號 **15** 來自 `apps/mobile/app.json` 的 `version`、`versionCode` 及 `buildNumber`。Expo prebuild 會寫入 Android 的 `versionName`／`versionCode`，以及 iOS 的 `CFBundleShortVersionString`／`CFBundleVersion`。隨應用程式發行的工作區套件版本同為 `1.1.9`。macOS 代理程式的行銷版本與組建編號為 **1.1.9（組建編號 15）**（Xcode 專案的 `MARKETING_VERSION`／`CURRENT_PROJECT_VERSION`）。
+產品版本 **1.1.12** 與組建編號 **18** 來自 `apps/mobile/app.json` 的 `version`、`versionCode` 及 `buildNumber`。Expo prebuild 會寫入 Android 的 `versionName`／`versionCode`，以及 iOS 的 `CFBundleShortVersionString`／`CFBundleVersion`。隨應用程式發行的工作區套件版本同為 `1.1.12`。macOS 代理程式的行銷版本與組建編號為 **1.1.12（組建編號 18）**（Xcode 專案的 `MARKETING_VERSION`／`CURRENT_PROJECT_VERSION`）。
 
 ## 快速開始
 
@@ -210,6 +210,7 @@ OneKey Mini 沒有藍牙，本軟件不予模擬。
 | [security.md](security.md) | 公開保安說明 |
 | [testing.md](testing.md) | 測過甚麼、沒有測過甚麼 |
 | [releases/README.md](releases/README.md) | 發行說明索引 |
+| [releases/1.1.12.md](releases/1.1.12.md) | 1.1.12（組建編號 18）的雙語發行說明 |
 | [releases/1.1.9.md](releases/1.1.9.md) | 1.1.9（組建編號 15）的雙語發行說明 |
 | [releases/1.1.7.md](releases/1.1.7.md) | 1.1.7（組建編號 13）的雙語發行說明 |
 | [releases/1.1.6.md](releases/1.1.6.md) | 1.1.6（組建編號 12）的雙語發行說明 |

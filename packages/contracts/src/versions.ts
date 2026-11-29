@@ -4,6 +4,10 @@
  * Ledger OS: https://support.ledger.com/article/7103926130845-zd
  * Ledger ETH: https://github.com/LedgerHQ/app-ethereum/releases/tag/1.24.0
  * Manager by-target Ethereum stays 1.22.5; 1.24.0 is in ledgerVersionIndex.json.
+ * Ledger Avalanche: https://github.com/LedgerHQ/app-avalanche/releases/tag/v1.4.24
+ * Manager by-target Avalanche stays 1.4.22; 1.4.24 is in ledgerVersionIndex.json.
+ * Ledger Tron: https://github.com/LedgerHQ/app-tron/releases/tag/0.8.3
+ * Manager by-target Tron stays 0.7.10; 0.8.2 / 0.8.3 are in ledgerVersionIndex.json.
  * Ledger BTC: https://github.com/LedgerHQ/app-bitcoin-new/releases/tag/2.4.2
  * OneKey: https://data.onekey.so/config.json (firmware-v8 / firmware-v1, required:false)
  * Trezor Safe 7: https://data.trezor.io/firmware/t3w1/releases.json (2.13.1, required:false, revision 4289e23)

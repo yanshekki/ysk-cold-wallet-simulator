@@ -98,6 +98,20 @@ describe('ledger app version picks', () => {
     expect(catalogVersion('ethereum', '0')).toBe('1.22.5');
   });
 
+  it('offers Avalanche 1.4.24 and Tron 0.8.2/0.8.3 from the Manager index without moving by-target', () => {
+    const avalanche = ledgerCatalogBase().find((app) => app.id === 'avalanche')!;
+    const tron = ledgerCatalogBase().find((app) => app.id === 'tron')!;
+    expect(avalanche.version).toBe('1.4.22');
+    expect(tron.version).toBe('0.7.10');
+    for (const model of ['nano-x', 'stax', 'flex', 'gen5'] as const) {
+      expect(versionsForApp(avalanche, model, null)).toContain('1.4.24');
+      expect(versionsForApp(tron, model, null)).toContain('0.8.2');
+      expect(versionsForApp(tron, model, null)).toContain('0.8.3');
+    }
+    expect(catalogVersion('avalanche', '0')).toBe('1.4.22');
+    expect(catalogVersion('tron', '0')).toBe('0.7.10');
+  });
+
   it('sync keeps the by-target version as the default and drops picks the new list removed', () => {
     const fresh = applyVersionCatalog([cardano], {
       cardano: ['7.2.1', '8.0.10', '8.0.8-rc1', '25.10100.0', '8.0.8'],

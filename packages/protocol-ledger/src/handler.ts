@@ -179,6 +179,7 @@ export class LedgerProtocolHandler implements ProtocolHandler {
     this.avaxSession.rootPath = undefined;
     this.avaxSession.signChunks = undefined;
     this.familySession.pendingSign = undefined;
+    this.familySession.tronPersonal = undefined;
     this.familySession.suiBlocks = undefined;
     this.familySession.cardanoTx = undefined;
     this.familySession.solanaChallenge = undefined;
@@ -204,6 +205,7 @@ export class LedgerProtocolHandler implements ProtocolHandler {
     this.avaxSession.rootPath = undefined;
     this.avaxSession.signChunks = undefined;
     this.familySession.pendingSign = undefined;
+    this.familySession.tronPersonal = undefined;
     this.familySession.suiBlocks = undefined;
     this.familySession.cardanoTx = undefined;
     this.familySession.solanaChallenge = undefined;
@@ -251,6 +253,7 @@ export class LedgerProtocolHandler implements ProtocolHandler {
         this.avaxSession.rootPath = undefined;
         this.avaxSession.signChunks = undefined;
         this.familySession.pendingSign = undefined;
+        this.familySession.tronPersonal = undefined;
         this.familySession.suiBlocks = undefined;
         this.familySession.cardanoTx = undefined;
         this.familySession.solanaChallenge = undefined;
