@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2';
 import { keccak_256 } from '@noble/hashes/sha3';
 import { HDKey } from '@scure/bip32';
 import { encodeUr } from './bytewords';
-import { cborArray, cborBool, cborBytes, cborMap, cborTag, cborText, cborUint } from './cbor';
+import { asBytes, asMap, cborArray, cborBool, cborBytes, cborMap, cborTag, cborText, cborUint, decodeCbor } from './cbor';
 import { resolveQrFormat, type QrFormatId, type QrProfile, type QrUrKind } from './profiles';
 import { encodeFountainParts } from './ur';
 import { encodeBbqr, encodeBbqrParts } from './bbqr';
@@ -427,14 +427,18 @@ export function encodeCryptoOutputUr(seed: Uint8Array, name = 'CWS', format: Btc
   return wrapEncoded(built, 'crypto-output', cbor, 'crypto-output');
 }
 
-export function encodeCryptoSeedUr(seed: Uint8Array, name = 'CWS'): EthAirgapQr {
+export function encodeCryptoSeedUr(seed: Uint8Array, name = 'CWS', entropy?: Uint8Array): EthAirgapQr {
   const master = HDKey.fromMasterSeed(seed);
   if (!master.publicKey) {
     throw new Error('master public key missing');
   }
   const masterFp = masterFingerprint(master.publicKey);
+  const payloadBytes =
+    entropy && (entropy.length === 16 || entropy.length === 20 || entropy.length === 24 || entropy.length === 28 || entropy.length === 32)
+      ? entropy
+      : seed.subarray(0, 32);
   const cbor = cborMap([
-    [1, cborBytes(seed.subarray(0, 32))],
+    [1, cborBytes(payloadBytes)],
     [3, cborText(name)],
   ]);
   const built: BuiltHdkey = {
@@ -447,6 +451,30 @@ export function encodeCryptoSeedUr(seed: Uint8Array, name = 'CWS'): EthAirgapQr 
     format: 'crypto-seed',
   };
   return wrapEncoded(built, 'crypto-seed', cbor, 'crypto-seed');
+}
+
+export function decodeCryptoSeedUr(cbor: Uint8Array): { entropy: Uint8Array; name?: string } {
+  const map = asMap(decodeCbor(cbor));
+  const raw = map.get(1);
+  if (!raw) {
+    throw new Error('crypto-seed payload missing');
+  }
+  const entropy = asBytes(raw);
+  if (
+    entropy.length !== 16 &&
+    entropy.length !== 20 &&
+    entropy.length !== 24 &&
+    entropy.length !== 28 &&
+    entropy.length !== 32 &&
+    entropy.length !== 64
+  ) {
+    throw new Error(`invalid crypto-seed byte length (${entropy.length})`);
+  }
+  const rawName = map.get(3);
+  return {
+    entropy,
+    name: typeof rawName === 'string' ? rawName : undefined,
+  };
 }
 
 export function encodeBbqrXpub(seed: Uint8Array, name = 'CWS'): EthAirgapQr {
@@ -472,6 +500,7 @@ export function encodeQrAccount(
   seed: Uint8Array,
   profile: QrProfile,
   format: QrFormatId | QrUrKind = profile.id === 'coldcard' ? 'bbqr-xpub' : profile.defaultUr,
+  entropy?: Uint8Array,
 ): EthAirgapQr {
   const resolved = resolveQrFormat(format);
   if (resolved === 'eth-multi') {
@@ -481,7 +510,7 @@ export function encodeQrAccount(
     return encodeCryptoAccountUr(seed, profile.name);
   }
   if (resolved === 'crypto-seed') {
-    return encodeCryptoSeedUr(seed, profile.name);
+    return encodeCryptoSeedUr(seed, profile.name, entropy);
   }
   if (resolved === 'btc-output') {
     return encodeCryptoOutputUr(seed, profile.name, 'btc-hdkey');

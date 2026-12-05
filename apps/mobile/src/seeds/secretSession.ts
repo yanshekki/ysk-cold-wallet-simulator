@@ -1,16 +1,25 @@
-import type { BackupKind } from '@cws/contracts';
+import type { BackupKind, Bip39Language } from '@cws/contracts';
 import { icarusRootFromEntropy } from '@cws/protocol-ledger';
-import { passphraseBytes, seedFingerprint, toBip32Seed, wipeBytes } from '@cws/sdk';
+import { masterFingerprintHex, passphraseBytes, seedFingerprint, toBip32Seed, wipeBytes } from '@cws/sdk';
 
 export class SecretSession {
   private entropy: Uint8Array | null = null;
   private seed: Uint8Array | null = null;
   private icarusRoot: Uint8Array | null = null;
   private backup: BackupKind = 'bip39';
+  private wordlist: Bip39Language = 'en';
   passphraseApplied = false;
+
+  get hasSecret(): boolean {
+    return this.entropy !== null && this.seed !== null;
+  }
 
   get fingerprint(): string | null {
     return this.seed ? seedFingerprint(this.seed) : null;
+  }
+
+  get xfp(): string | null {
+    return this.seed ? masterFingerprintHex(this.seed) : null;
   }
 
   copySeed(): Uint8Array | undefined {
@@ -21,9 +30,10 @@ export class SecretSession {
     return this.icarusRoot ? this.icarusRoot.slice() : undefined;
   }
 
-  load(entropy: Uint8Array, backup: BackupKind = 'bip39'): void {
+  load(entropy: Uint8Array, backup: BackupKind = 'bip39', wordlist: Bip39Language = 'en'): void {
     this.wipe();
     this.backup = backup;
+    this.wordlist = wordlist;
     this.entropy = entropy.slice();
     this.materialize(new Uint8Array());
     this.passphraseApplied = false;
@@ -34,8 +44,11 @@ export class SecretSession {
       throw new Error('secret session is empty');
     }
     const applied = bytes.length > 0;
-    this.materialize(bytes);
-    wipeBytes(bytes);
+    try {
+      this.materialize(bytes);
+    } finally {
+      wipeBytes(bytes);
+    }
     this.passphraseApplied = applied;
   }
 
@@ -58,6 +71,7 @@ export class SecretSession {
     this.icarusRoot = null;
     this.passphraseApplied = false;
     this.backup = 'bip39';
+    this.wordlist = 'en';
   }
 
   private materialize(pass: Uint8Array): void {
@@ -65,8 +79,12 @@ export class SecretSession {
       throw new Error('secret session is empty');
     }
     wipeBytes(this.seed, this.icarusRoot);
-    const passphrase = new TextDecoder().decode(pass);
-    this.seed = toBip32Seed(this.entropy, this.backup, passphrase);
-    this.icarusRoot = this.backup === 'bip39' ? icarusRootFromEntropy(this.entropy, passphrase) : null;
+    this.seed = toBip32Seed(this.entropy, this.backup, pass, this.wordlist);
+    if (this.backup === 'bip39') {
+      const passphrase = pass.length > 0 ? new TextDecoder().decode(pass) : '';
+      this.icarusRoot = icarusRootFromEntropy(this.entropy, passphrase);
+    } else {
+      this.icarusRoot = null;
+    }
   }
 }

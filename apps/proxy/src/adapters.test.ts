@@ -1390,7 +1390,7 @@ describe('attachLedger', () => {
     const adapter = attachLedger(gadget, ble, DEFAULT_MTU, () => undefined);
     const replies: Uint8Array[] = [];
     host.onInput((report) => replies.push(report));
-    let payload = new Uint8Array();
+    let payload: Uint8Array = new Uint8Array();
     for (const command of steps) {
       replies.length = 0;
       for (const report of wrapHidApdu(command)) {
@@ -1429,7 +1429,7 @@ describe('attachLedger', () => {
     const adapter = attachLedger(gadget, ble, DEFAULT_MTU, () => undefined);
     const replies: Uint8Array[] = [];
     host.onInput((report) => replies.push(report));
-    let payload = new Uint8Array();
+    let payload: Uint8Array = new Uint8Array();
     for (const command of [init, chunk, confirm]) {
       replies.length = 0;
       for (const report of wrapHidApdu(command)) {

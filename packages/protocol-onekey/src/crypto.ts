@@ -25,7 +25,7 @@ export function deriveHdKey(
   backup: BackupKind = 'bip39',
 ): HDKey {
   const seed =
-    backup === 'slip39'
+    backup !== 'bip39'
       ? entropy
       : mnemonicToSeedSync(mnemonicFromEntropy(entropy), passphrase ?? '');
   return deriveHdKeyFromSeed(seed, path);

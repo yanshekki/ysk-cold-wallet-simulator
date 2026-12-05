@@ -64,6 +64,7 @@ export {
   ethereumAddressFromPrivateKey,
   icarusRootFor,
   mnemonicFromEntropy,
+  clearSeedCache,
   replaceSeedCache,
   wrapSeedPort,
   type SeedCache,

@@ -50,8 +50,20 @@ export function startTrezord(
       return;
     }
     const url = req.url ?? '/';
+    const method = req.method ?? 'GET';
     readBody(req)
-      .then((body) => runExclusive(() => handle(url, req.method ?? 'GET', body)))
+      .then((body) => {
+        if (method === 'GET' && (url === '/' || url.startsWith('/?'))) {
+          return { version: BRIDGE_VERSION };
+        }
+        if (url.startsWith('/enumerate')) {
+          return enumerate();
+        }
+        if (url.startsWith('/listen')) {
+          return sleep(8_000).then(() => enumerate());
+        }
+        return runExclusive(() => handle(url, method, body));
+      })
       .then((result) => {
         if (typeof result === 'string') {
           res.setHeader('Content-Type', 'text/plain');
@@ -103,8 +115,11 @@ export function startTrezord(
     }
     const release = url.match(/^\/release\/([^/]+)/);
     if (release) {
-      session = null;
-      log('trezord release');
+      const requested = decodeURIComponent(release[1] ?? '');
+      if (session && requested === session) {
+        session = null;
+        log('trezord release');
+      }
       return {};
     }
     const call = url.match(/^\/(?:call|post)\/([^/]+)/);
@@ -143,10 +158,22 @@ export function startTrezord(
   });
 }
 
+const MAX_BODY_BYTES = 1_048_576;
+
 function readBody(req: http.IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
-    req.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
+    let total = 0;
+    req.on('data', (chunk) => {
+      const buf = Buffer.from(chunk);
+      total += buf.length;
+      if (total > MAX_BODY_BYTES) {
+        req.destroy();
+        reject(new Error('request body too large'));
+        return;
+      }
+      chunks.push(buf);
+    });
     req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
     req.on('error', reject);
   });

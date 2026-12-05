@@ -13,6 +13,7 @@ type Props = {
 export function HostedSigningModal({ embedded = false }: Props) {
   const t = useT();
   const {
+    model,
     pending,
     resolveSigning,
     settings,
@@ -29,6 +30,8 @@ export function HostedSigningModal({ embedded = false }: Props) {
       embedded={embedded}
       visible={visible}
       request={pending}
+      modelId={model?.id}
+      modelName={model?.name}
       onConfirm={() => resolveSigning(true)}
       onReject={() => resolveSigning(false)}
       holdLabel={t(signingHoldLabel(pending?.kind ?? 'sign'))}
@@ -78,6 +81,8 @@ export function HostedSigningModal({ embedded = false }: Props) {
         copyRaw: t('signing.copyRaw'),
         copiedRaw: t('signing.copiedRaw'),
         rawBytes: t('signing.rawBytes'),
+        modeSummary: t('pro.modeSummary'),
+        modeHardware: t('pro.modeHardware'),
         fieldLabels: {
           CHAIN: t('signing.field.chain'),
           'CHAIN ID': t('signing.field.chainId'),

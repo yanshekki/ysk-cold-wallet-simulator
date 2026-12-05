@@ -208,8 +208,11 @@ export function createPeripheralLink(options: PeripheralLinkOptions): Peripheral
       }
       resolveHandler(options.handler).resetLink?.();
     },
-    onUnsubscribed(_event) {
+    onUnsubscribed(event) {
       if (stopped) {
+        return;
+      }
+      if (!isNotifyChar(event.characteristicUUID)) {
         return;
       }
       bumpEpochForHostDrop();

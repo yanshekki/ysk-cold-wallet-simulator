@@ -6,7 +6,7 @@ import {
   holdProgress,
   shouldCommitHold,
 } from '@cws/contracts';
-import { colors, fonts, hairline, radius } from './theme';
+import { colors, fonts, radius } from './theme';
 
 type Props = {
   label: string;
@@ -120,7 +120,7 @@ export function HoldToConfirm({
       unstable_pressDelay={0}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
-      style={styles.track}
+      style={[styles.track, holding && styles.trackHolding]}
       onLayout={(event) => {
         setTrackWidth(event.nativeEvent.layout.width);
       }}
@@ -131,7 +131,7 @@ export function HoldToConfirm({
       </Text>
       {holding ? (
         <Text testID="signing-hold-remaining" style={styles.countdown} pointerEvents="none">
-          {remainingSec}
+          {remainingSec}s
         </Text>
       ) : null}
     </Pressable>
@@ -140,13 +140,16 @@ export function HoldToConfirm({
 
 const styles = StyleSheet.create({
   track: {
-    height: 56,
-    borderRadius: radius.sm,
-    backgroundColor: colors.bg,
-    borderWidth: hairline,
-    borderColor: colors.border,
+    height: 54,
+    borderRadius: radius.md,
+    backgroundColor: colors.accentDim,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
     justifyContent: 'center',
     overflow: 'hidden',
+  },
+  trackHolding: {
+    borderColor: colors.ok,
   },
   fill: {
     position: 'absolute',
@@ -154,18 +157,19 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     backgroundColor: colors.accent,
-    opacity: 0.28,
+    opacity: 0.36,
   },
   label: {
     position: 'absolute',
     left: 0,
     right: 0,
     textAlign: 'center',
-    color: colors.muted,
-    fontFamily: fonts.monoMedium,
+    color: colors.accent,
+    fontFamily: fonts.monoBold,
     fontSize: 12,
-    letterSpacing: 1.2,
-    paddingHorizontal: 36,
+    letterSpacing: 1,
+    paddingHorizontal: 40,
+    textTransform: 'uppercase',
   },
   labelActive: {
     color: colors.text,
@@ -174,8 +178,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 16,
     color: colors.ok,
-    fontFamily: fonts.monoMedium,
-    fontSize: 14,
+    fontFamily: fonts.monoBold,
+    fontSize: 13,
     letterSpacing: 0.6,
   },
 });

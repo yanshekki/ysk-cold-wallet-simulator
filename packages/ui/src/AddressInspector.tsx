@@ -8,6 +8,8 @@ export type InspectRow = {
   label: string;
   path: string;
   address: string;
+  xpub?: string;
+  accountPath?: string;
 };
 
 type Props = {
@@ -18,7 +20,9 @@ type Props = {
   warning?: string | null;
   hint?: string;
   title?: string;
+  copyAddressLabel?: string;
   copyPathLabel?: string;
+  copyXpubLabel?: string;
   copyIcon?: ReactNode;
   createIcon?: ReactNode;
   passphrasePlaceholder?: string;
@@ -34,10 +38,12 @@ export function AddressInspector({
   warning,
   hint,
   title,
-  copyPathLabel = 'path',
+  copyAddressLabel = 'Address',
+  copyPathLabel = 'Path',
+  copyXpubLabel = 'xpub',
   copyIcon,
   createIcon,
-  passphrasePlaceholder = 'Passphrase',
+  passphrasePlaceholder = 'Passphrase preview (RAM only)',
   showCreateNear = false,
   onCreateNear,
 }: Props) {
@@ -59,9 +65,14 @@ export function AddressInspector({
           style={styles.input}
         />
       ) : null}
-      {warning ? <Text style={styles.warning}>{warning}</Text> : null}
+      {warning ? (
+        <View style={styles.warningBox}>
+          <Text style={styles.warning}>{warning}</Text>
+        </View>
+      ) : null}
       {rows.map((row) => {
         const nearCreate = row.id === 'near' && showCreateNear && onCreateNear;
+        const xpubKind = row.xpub?.slice(0, 4) ?? copyXpubLabel;
         return (
           <Pressable
             key={row.id}
@@ -81,14 +92,37 @@ export function AddressInspector({
                     accessibilityLabel="Derive NEAR account"
                     onPress={onCreateNear}
                     hitSlop={8}
-                    style={styles.iconHit}
+                    style={styles.pillHit}
                   >
-                    {createIcon ?? <Text style={styles.plus}>+</Text>}
+                    {createIcon ?? <Text style={styles.plus}>+ NEAR</Text>}
                   </Pressable>
                 ) : null}
-                <Pressable onPress={() => onCopy(row.path)} hitSlop={8} style={styles.iconHit}>
-                  {copyIcon ?? <Text style={styles.copyPath}>{copyPathLabel}</Text>}
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => onCopy(row.address)}
+                  hitSlop={6}
+                  style={styles.pillHit}
+                >
+                  <Text style={styles.pillText}>{copyAddressLabel}</Text>
                 </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => onCopy(row.path)}
+                  hitSlop={6}
+                  style={styles.pillHit}
+                >
+                  {copyIcon ?? <Text style={styles.pillTextMuted}>{copyPathLabel}</Text>}
+                </Pressable>
+                {row.xpub ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => onCopy(row.xpub!)}
+                    hitSlop={6}
+                    style={styles.pillHit}
+                  >
+                    <Text style={styles.pillTextAccent}>{xpubKind}</Text>
+                  </Pressable>
+                ) : null}
               </View>
             </View>
             <Text style={styles.path}>{row.path}</Text>
@@ -120,26 +154,35 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
   },
+  warningBox: {
+    backgroundColor: colors.warnDim,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.warn,
+    borderRadius: radius.sm,
+    paddingHorizontal: space.sm,
+    paddingVertical: 6,
+  },
   warning: {
-    color: colors.accent,
-    fontFamily: fonts.sans,
+    color: colors.warn,
+    fontFamily: fonts.sansMedium,
     fontSize: 12,
     lineHeight: 18,
   },
   input: {
     borderWidth: hairline,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.bg,
     borderRadius: radius.sm,
     color: colors.text,
     fontFamily: fonts.mono,
     paddingHorizontal: space.md,
-    minHeight: 40,
+    minHeight: 42,
   },
   row: {
     borderWidth: hairline,
     borderColor: colors.border,
     borderRadius: radius.sm,
-    padding: space.sm,
+    padding: space.sm + 2,
     gap: 4,
     backgroundColor: colors.bg,
   },
@@ -147,26 +190,44 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
   },
   copyHit: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    flexWrap: 'wrap',
+    gap: 6,
   },
-  iconHit: {
-    minWidth: 28,
-    minHeight: 28,
+  pillHit: {
+    minHeight: 26,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 4,
+    borderWidth: hairline,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
   plus: {
     color: colors.ok,
     fontFamily: fonts.monoBold,
-    fontSize: 18,
+    fontSize: 10,
   },
-  copyPath: {
+  pillText: {
+    color: colors.ok,
+    fontFamily: fonts.monoMedium,
+    fontSize: 10,
+  },
+  pillTextMuted: {
     color: colors.muted,
     fontFamily: fonts.monoMedium,
+    fontSize: 10,
+  },
+  pillTextAccent: {
+    color: colors.accent,
+    fontFamily: fonts.monoBold,
     fontSize: 10,
   },
   label: {

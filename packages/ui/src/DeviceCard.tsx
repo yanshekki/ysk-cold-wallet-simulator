@@ -13,6 +13,10 @@ type Props = {
   onCopyName?: () => void;
   onCopyPeripheralId?: () => void;
   localName?: string;
+  localNameLabel?: string;
+  serviceUuidLabel?: string;
+  copyNameLabel?: string;
+  copyUuidLabel?: string;
   peripheralId?: string;
   peripheralIdLabel?: string;
   peripheralIdHint?: string;
@@ -30,16 +34,27 @@ export function DeviceCard({
   onCopyName,
   onCopyPeripheralId,
   localName,
+  localNameLabel = 'Local name',
+  serviceUuidLabel = 'Service UUID',
+  copyNameLabel = 'Copy name',
+  copyUuidLabel = 'Copy UUID',
   peripheralId,
-  peripheralIdLabel,
+  peripheralIdLabel = 'Device id',
   peripheralIdHint,
-  copyPeripheralIdLabel,
+  copyPeripheralIdLabel = 'Copy device id',
   children,
 }: Props) {
   const rail = brandColor(model.brand);
 
   return (
-    <View style={[styles.card, selected && styles.selected, !enabled && styles.disabled]}>
+    <View
+      style={[
+        styles.card,
+        selected && styles.selected,
+        selected && { borderLeftColor: rail, borderLeftWidth: 3 },
+        !enabled && styles.disabled,
+      ]}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={model.name}
@@ -50,7 +65,10 @@ export function DeviceCard({
         style={styles.hit}
       >
         <View style={styles.head}>
-          <Text style={[styles.brand, { color: rail }]}>{BRAND_LABEL[model.brand]}</Text>
+          <View style={styles.brandRow}>
+            <View style={[styles.brandDot, { backgroundColor: rail }]} />
+            <Text style={[styles.brand, { color: rail }]}>{BRAND_LABEL[model.brand]}</Text>
+          </View>
           <Text style={styles.protocol}>{model.protocol}</Text>
         </View>
         <Text style={styles.name}>{model.name}</Text>
@@ -58,15 +76,21 @@ export function DeviceCard({
       </Pressable>
       {selected && enabled ? (
         <View style={styles.bezel}>
-          <Text style={styles.meta}>Local name</Text>
-          <Text style={styles.mono}>{localName ?? bleAdvertiseName(model)}</Text>
-          <Text style={styles.meta}>Service UUID</Text>
+          <View style={styles.metaGrid}>
+            <View style={styles.metaCell}>
+              <Text style={styles.meta}>{localNameLabel}</Text>
+              <Text style={styles.mono}>{localName ?? bleAdvertiseName(model)}</Text>
+            </View>
+            <View style={styles.metaCell}>
+              <Text style={styles.meta}>{peripheralIdLabel}</Text>
+              <Text style={styles.mono} selectable testID="device-peripheral-id">
+                {peripheralId || '—'}
+              </Text>
+            </View>
+          </View>
+          <Text style={styles.meta}>{serviceUuidLabel}</Text>
           <Text style={styles.mono} selectable>
             {model.serviceUUID}
-          </Text>
-          <Text style={styles.meta}>{peripheralIdLabel ?? 'Device id'}</Text>
-          <Text style={styles.mono} selectable testID="device-peripheral-id">
-            {peripheralId || '—'}
           </Text>
           {!peripheralId && peripheralIdHint ? (
             <Text style={styles.hint} testID="device-peripheral-id-hint">
@@ -80,8 +104,9 @@ export function DeviceCard({
                 accessibilityRole="button"
                 onPress={onCopyName}
                 hitSlop={6}
+                style={styles.copyPill}
               >
-                <Text style={styles.copy}>Copy name</Text>
+                <Text style={styles.copy}>{copyNameLabel}</Text>
               </Pressable>
             ) : null}
             {onCopyUuid ? (
@@ -90,19 +115,21 @@ export function DeviceCard({
                 accessibilityRole="button"
                 onPress={onCopyUuid}
                 hitSlop={6}
+                style={styles.copyPill}
               >
-                <Text style={styles.copy}>Copy UUID</Text>
+                <Text style={styles.copy}>{copyUuidLabel}</Text>
               </Pressable>
             ) : null}
             {peripheralId && onCopyPeripheralId ? (
               <Pressable
                 testID="device-copy-peripheral-id"
                 accessibilityRole="button"
-                accessibilityLabel={copyPeripheralIdLabel ?? 'Copy device id'}
+                accessibilityLabel={copyPeripheralIdLabel}
                 onPress={onCopyPeripheralId}
                 hitSlop={6}
+                style={styles.copyPill}
               >
-                <Text style={styles.copy}>{copyPeripheralIdLabel ?? 'Copy device id'}</Text>
+                <Text style={styles.copy}>{copyPeripheralIdLabel}</Text>
               </Pressable>
             ) : null}
           </View>
@@ -118,10 +145,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderColor: colors.border,
     borderWidth: hairline,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
+    overflow: 'hidden',
   },
   selected: {
-    borderColor: colors.accent,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.bgElevated,
   },
   disabled: {
     opacity: 0.45,
@@ -135,6 +164,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.sm,
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  brandDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   brand: {
     fontFamily: fonts.monoMedium,
@@ -151,18 +190,33 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontFamily: fonts.mono,
     fontSize: 10,
+    backgroundColor: colors.bg,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: radius.sm,
+    overflow: 'hidden',
   },
   badge: {
     marginTop: 2,
-    color: colors.accent,
-    fontFamily: fonts.mono,
+    color: colors.warn,
+    fontFamily: fonts.monoMedium,
     fontSize: 10,
   },
   bezel: {
     borderTopWidth: hairline,
     borderTopColor: colors.border,
     padding: space.md,
-    gap: 6,
+    gap: 8,
+  },
+  metaGrid: {
+    flexDirection: 'row',
+    gap: space.md,
+    flexWrap: 'wrap',
+  },
+  metaCell: {
+    flex: 1,
+    minWidth: 130,
+    gap: 2,
   },
   meta: {
     color: colors.muted,
@@ -170,7 +224,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 1,
     textTransform: 'uppercase',
-    marginTop: 4,
   },
   mono: {
     color: colors.text,
@@ -181,14 +234,24 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontFamily: fonts.sans,
     fontSize: 12,
+    lineHeight: 17,
   },
   copies: {
     flexDirection: 'row',
-    gap: space.md,
-    marginTop: 4,
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 2,
+  },
+  copyPill: {
+    borderWidth: hairline,
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
+    borderRadius: radius.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
   },
   copy: {
-    color: colors.ok,
+    color: colors.accent,
     fontFamily: fonts.monoMedium,
     fontSize: 11,
   },

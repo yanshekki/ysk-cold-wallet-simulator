@@ -18,6 +18,7 @@ export {
   encodeCryptoAccountUr,
   encodeCryptoOutputUr,
   encodeCryptoSeedUr,
+  decodeCryptoSeedUr,
   encodeEthHdkeyUr,
   encodeEthMultiAccountsUr,
   encodeQrAccount,

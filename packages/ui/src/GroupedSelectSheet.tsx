@@ -232,7 +232,11 @@ export function GroupedSelectSheet({
 
 const styles = StyleSheet.create({
   embeddedHost: {
-    ...StyleSheet.absoluteFill,
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     zIndex: 20,
   },
   frame: {
@@ -324,13 +328,13 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   rowOn: {
-    backgroundColor: 'rgba(200, 245, 66, 0.08)',
+    backgroundColor: colors.accentDim,
   },
   rowDanger: {
-    backgroundColor: 'rgba(255, 92, 122, 0.06)',
+    backgroundColor: colors.dangerDim,
   },
   rowDangerOn: {
-    backgroundColor: 'rgba(255, 92, 122, 0.12)',
+    backgroundColor: colors.dangerDim,
   },
   rowPressed: {
     opacity: 0.82,
@@ -353,7 +357,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   labelOn: {
-    color: colors.ok,
+    color: colors.accent,
   },
   labelDanger: {
     color: colors.danger,
@@ -366,7 +370,7 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
   subtitleOn: {
-    color: '#A8B07A',
+    color: colors.text,
   },
   chip: {
     borderRadius: radius.sm,
@@ -377,12 +381,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgElevated,
   },
   chipOn: {
-    borderColor: colors.ok,
-    backgroundColor: 'rgba(200, 245, 66, 0.12)',
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.accentDim,
   },
   chipDanger: {
-    borderColor: 'rgba(255, 92, 122, 0.45)',
-    backgroundColor: 'rgba(255, 92, 122, 0.1)',
+    borderColor: colors.danger,
+    backgroundColor: colors.dangerDim,
   },
   chipText: {
     color: colors.muted,
@@ -392,7 +396,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   chipTextOn: {
-    color: colors.ok,
+    color: colors.accent,
   },
   chipTextDanger: {
     color: colors.danger,
@@ -404,7 +408,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   checkOn: {
-    color: colors.ok,
+    color: colors.accent,
   },
   checkOff: {
     color: 'transparent',

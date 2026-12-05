@@ -53,7 +53,7 @@ describe('openHidSocket', () => {
     socketPath = path.join(os.tmpdir(), `cws-hid-test-${process.pid}-${Date.now()}.sock`);
     const seen: HidFrame[] = [];
     server = net.createServer((socket) => {
-      let leftover = Buffer.alloc(0);
+      let leftover: Buffer<ArrayBufferLike> = Buffer.alloc(0);
       socket.on('data', (chunk) => {
         leftover = Buffer.concat([leftover, chunk]);
         const taken = takeHidFrames(leftover);
@@ -116,7 +116,7 @@ describe('openHidSocket', () => {
         socket.destroy();
         return;
       }
-      let leftover = Buffer.alloc(0);
+      let leftover: Buffer<ArrayBufferLike> = Buffer.alloc(0);
       socket.on('data', (chunk) => {
         leftover = Buffer.concat([leftover, chunk]);
         const taken = takeHidFrames(leftover);
@@ -141,7 +141,7 @@ describe('openHidSocket', () => {
     socketPath = path.join(os.tmpdir(), `cws-hid-switch-${Date.now()}.sock`);
     const opens: Array<{ vid?: number; pid?: number }> = [];
     server = net.createServer((socket) => {
-      let leftover = Buffer.alloc(0);
+      let leftover: Buffer<ArrayBufferLike> = Buffer.alloc(0);
       socket.on('data', (chunk) => {
         leftover = Buffer.concat([leftover, chunk]);
         const taken = takeHidFrames(leftover);

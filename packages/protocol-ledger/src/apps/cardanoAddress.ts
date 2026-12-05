@@ -479,6 +479,21 @@ export async function handleCardanoDeriveAddress(apdu: Apdu, ctx: FamilyContext)
       ? await byronAddressBytes(ctx, read.address)
       : await shelleyAddressBytes(ctx, read.address);
   if (apdu.p1 === 0x01) {
+    if (ctx.confirmSilentPublic) {
+      const ok = await ctx.confirmation.confirm({
+        brand: 'ledger',
+        kind: 'address',
+        title: 'Export Cardano address',
+        path:
+          read.address.paymentPath ??
+          (read.address.stake.kind === 'path' ? read.address.stake.path : 'cardano-address'),
+        message: `Export Cardano address\n${hex(bytes)}`,
+        rawPayload: bytes,
+      });
+      if (!ok) {
+        return encodeResponse(new Uint8Array(), SW_DENY);
+      }
+    }
     return encodeResponse(bytes, SW_OK);
   }
   const ok = await ctx.confirmation.confirm({

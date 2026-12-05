@@ -105,4 +105,19 @@ describe('createIdleLockSession', () => {
     vi.advanceTimersByTime(1);
     expect(onLock).toHaveBeenCalledTimes(1);
   });
+
+  it('locks instead of extending the session when noteActivity or checkExpired runs after OS sleep past deadline', () => {
+    vi.useFakeTimers();
+    const t0 = new Date('2026-11-28T00:00:00.000Z');
+    vi.setSystemTime(t0);
+    const onLock = vi.fn();
+    const session = createIdleLockSession(onLock);
+
+    session.start(60_000);
+    // Simulate OS suspension where wall clock jumps 5 minutes without JS timers firing yet.
+    vi.setSystemTime(new Date(t0.getTime() + 5 * 60_000));
+    expect(session.noteActivity()).toBeNull();
+    expect(onLock).toHaveBeenCalledTimes(1);
+    expect(session.isArmed()).toBe(false);
+  });
 });

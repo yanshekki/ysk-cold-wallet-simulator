@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -36,8 +37,10 @@ import {
   Button,
   DeviceCard,
   GroupedSelectSheet,
+  HardwareDisplay,
   LoadingOverlay,
   Screen,
+  SegmentedControl,
   SelectSheet,
   Sheet,
   colors,
@@ -57,14 +60,22 @@ import { useAppState } from '../../src/state/AppState';
 import { isWalletPrepTimeout, runWalletPrep } from '../../src/state/walletPrep';
 
 const BRANDS: Brand[] = ['ledger', 'trezor', 'onekey'];
+const FAULT_OPTIONS: Array<{ sw: number | null; key: string; short: string }> = [
+  { sw: null, key: 'pro.faultNormal', short: '0x9000' },
+  { sw: 0x6985, key: 'pro.faultDeny', short: '0x6985' },
+  { sw: 0x5515, key: 'pro.faultLocked', short: '0x5515' },
+  { sw: 0x6d00, key: 'pro.faultIns', short: '0x6D00' },
+];
 
 export default function DeviceScreen() {
   const t = useT();
+  const router = useRouter();
   const {
     model,
     seed,
     advertising,
     connected,
+    connectedLabel,
     currentApp,
     error,
     selectModel,
@@ -76,6 +87,8 @@ export default function DeviceScreen() {
     hydrated,
     sessionPassphraseApplied,
     passphraseFingerprint,
+    faultCode,
+    setFaultCode,
     applySessionPassphrase,
     clearSessionPassphrase,
     exportQrAccount,
@@ -85,6 +98,9 @@ export default function DeviceScreen() {
     pending,
     setSigningHosted,
   } = useAppState();
+
+  const [transportTab, setTransportTab] = useState<'ble' | 'qr'>('ble');
+  const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [appSheet, setAppSheet] = useState(false);
@@ -111,9 +127,6 @@ export default function DeviceScreen() {
 
   useEffect(() => {
     if (!advertising) {
-      setPassSheet(false);
-      setPassDraft('');
-      setPassPreparing(false);
       setAppSheet(false);
       setAppPicked(false);
     }
@@ -303,18 +316,33 @@ export default function DeviceScreen() {
   const showFormatPicker = Boolean(qrProfile);
   const formatDefaultId = qrProfile ? defaultQrFormat(qrProfile) : null;
   const formatBusy = formatOpening || formatSheet || qrRefreshing;
+  const isSensitiveQr = qr?.format === 'crypto-seed' || qr?.urKind === 'crypto-seed';
 
   const openFormatPicker = useCallback(() => {
     if (qrRefreshing || formatSheet || formatOpening) {
       return;
     }
-    // Paint spinner/overlay first so the tap feels instant, then open the picker.
     setFormatOpening(true);
     requestAnimationFrame(() => {
       setFormatSheet(true);
       setFormatOpening(false);
     });
   }, [formatOpening, formatSheet, qrRefreshing]);
+
+  const modelGroups = useMemo(
+    () =>
+      BRANDS.map((brand) => ({
+        id: brand,
+        label: BRAND_LABEL[brand],
+        options: ALL_MODELS.filter((m) => m.brand === brand).map((m) => ({
+          id: m.id,
+          label: m.name,
+          subtitle: m.protocol,
+          chip: isSimulatable(m) ? m.protocol : t('device.notImplemented'),
+        })),
+      })),
+    [t],
+  );
 
   const formatGroups = useMemo(() => {
     if (!qrProfile) {
@@ -352,10 +380,10 @@ export default function DeviceScreen() {
     return (
       <Screen kicker={t('device.kicker')} title={model?.name ?? 'CWS'} edges={[]}>
         <View style={styles.loading}>
-          <ActivityIndicator color={colors.ok} />
+          <ActivityIndicator color={colors.accent} />
           <Text style={styles.hint}>{t('common.loading')}</Text>
         </View>
-        {Array.from({ length: 4 }).map((_, index) => (
+        {Array.from({ length: 3 }).map((_, index) => (
           <View key={index} style={styles.skeleton} />
         ))}
       </Screen>
@@ -424,370 +452,521 @@ export default function DeviceScreen() {
     ]);
   };
 
+  const activeModel = model ?? ALL_MODELS[0]!;
+  const faultShort = FAULT_OPTIONS.find((f) => f.sw === faultCode)?.short ?? null;
+
+  const renderPassphraseButton = () => {
+    if (!seed || seed.backup === 'slip39' || seed.backup === 'raw-seed') {
+      return null;
+    }
+    if (sessionPassphraseApplied) {
+      return (
+        <Button
+          ref={passActionRef}
+          testID="device-passphrase-applied"
+          label={
+            passphraseFingerprint
+              ? t('device.fingerprint', { hex: passphraseFingerprint })
+              : t('device.passphraseApplied')
+          }
+          variant="secondary"
+          onPress={onClearPassphrase}
+        />
+      );
+    }
+    return (
+      <Button
+        ref={passActionRef}
+        testID="device-passphrase"
+        label={t('device.passphrase')}
+        variant="ghost"
+        onPress={() => setPassSheet(true)}
+      />
+    );
+  };
+
   return (
     <>
-    <Screen kicker={t('device.kicker')} title={model?.name ?? 'CWS'} edges={[]}>
-      {BRANDS.map((brand) => (
-        <View key={brand} style={styles.group}>
-          <Text style={styles.groupLabel}>{BRAND_LABEL[brand]}</Text>
-          {ALL_MODELS.filter((item) => item.brand === brand).map((item) => {
-            const ready = isSimulatable(item);
-            return (
-              <DeviceCard
-                key={item.id}
-                model={item}
-                selected={model?.id === item.id}
-                enabled={ready}
-                badge={ready ? undefined : t('device.notImplemented')}
-                onSelect={() => onSelect(item)}
-                localName={gapName(item)}
-                peripheralId={settings.blePeripheralId}
-                peripheralIdLabel={t('device.peripheralId')}
-                peripheralIdHint={t('device.peripheralIdHint')}
-                copyPeripheralIdLabel={t('device.copyPeripheralId')}
-                onCopyName={() => void onCopy('name', gapName(item))}
-                onCopyUuid={() => void onCopy('uuid', item.serviceUUID)}
-                onCopyPeripheralId={
-                  settings.blePeripheralId
-                    ? () => void onCopy('peripheral', settings.blePeripheralId)
-                    : undefined
-                }
-              >
-                {model?.id === item.id ? (
-                  <View style={styles.bezelActions}>
-                    {!seed ? (
-                      <Text style={styles.hint} testID="device-need-seed">
-                        {t('device.selectSeed')}
-                      </Text>
-                    ) : null}
-                    {seed?.backup === 'slip39' && item.brand === 'ledger' ? (
-                      <Text style={styles.hint}>{t('device.slip39Ledger')}</Text>
-                    ) : null}
-                    {advertising ? (
-                      <>
-                        <Text style={styles.live}>
-                          {connected
-                            ? t('device.hostGatt')
-                            : t('device.advertising', { name: gapName(item) })}
-                        </Text>
-                        <Text style={styles.hint} testID="device-host-derive">
-                          {t('device.hostDerive')}
-                        </Text>
-                        {isLedger ? (
-                          <>
-                            <Button
-                              testID="device-select-app"
-                              label={
-                                appPicked || currentApp !== 'dashboard'
-                                  ? t('device.appSelected', { app: ledgerAppLabel(currentApp) })
-                                  : t('device.selectApp')
-                              }
-                              variant="ghost"
-                              onPress={() => setAppSheet(true)}
-                            />
-                            <SelectSheet
-                              visible={appSheet}
-                              title={t('device.openApp')}
-                              selectedId={currentApp}
-                              testIDPrefix="device-app-"
-                              options={pickerApps.map((app) => ({
-                                id: app,
-                                label: ledgerAppLabel(app),
-                                chip: ledgerAppChip(app),
-                              }))}
-                              onSelect={(id) => {
-                                setApp(id as LedgerApp);
-                                setAppPicked(true);
-                                setAppSheet(false);
-                              }}
-                              onClose={() => setAppSheet(false)}
-                              cancelLabel={t('common.cancel')}
-                              searchPlaceholder={t('common.search')}
-                            />
-                          </>
-                        ) : null}
-                        {seed?.backup !== 'slip39' ? (
-                          sessionPassphraseApplied ? (
-                            <Button
-                              ref={passActionRef}
-                              testID="device-passphrase-applied"
-                              label={
-                                passphraseFingerprint
-                                  ? t('device.fingerprint', { hex: passphraseFingerprint })
-                                  : t('device.passphraseApplied')
-                              }
-                              variant="ghost"
-                              onPress={onClearPassphrase}
-                            />
-                          ) : (
-                            <Button
-                              ref={passActionRef}
-                              testID="device-passphrase"
-                              label={t('device.passphrase')}
-                              variant="ghost"
-                              onPress={() => setPassSheet(true)}
-                            />
-                          )
-                        ) : null}
-                        <Button
-                          testID="device-stop"
-                          label={t('device.stop')}
-                          variant="danger"
-                          onPress={() => void stopSimulation()}
-                        />
-                      </>
-                    ) : (
-                      <Button
-                        testID="device-start"
-                        label={busy ? '…' : t('device.start')}
-                        disabled={!canStart || busy}
-                        onPress={() => void onStart()}
-                      />
-                    )}
-                    {error || localError ? (
-                      <Text style={styles.error} testID="device-error">
-                        {localError ?? error}
-                      </Text>
-                    ) : null}
-                  </View>
-                ) : null}
-              </DeviceCard>
-            );
-          })}
-        </View>
-      ))}
-      <View style={styles.group}>
-        <Text style={styles.groupLabel}>{t('device.qrGroup')}</Text>
-        <Button
-          testID="device-qr-scan"
-          label={t('device.qrScan')}
-          variant="ghost"
-          onPress={onOpenScan}
+      <Screen kicker={t('device.kicker')} title={activeModel.name} edges={[]}>
+        <SegmentedControl
+          testIDPrefix="workbench-mode-"
+          value={transportTab}
+          onChange={setTransportTab}
+          options={[
+            { id: 'ble', label: t('pro.modeBle'), badge: advertising ? (connected ? 'GATT' : 'ADV') : undefined },
+            { id: 'qr', label: t('pro.modeQr'), badge: `${QR_PROFILES.length}` },
+          ]}
         />
-        <Text style={styles.hint}>{t('device.qrScanHint')}</Text>
-        <View style={styles.qrGrid}>
-          {QR_PROFILES.map((profile) => {
-            const selected = qrSheet && qrProfile?.id === profile.id;
-            return (
-              <Pressable
-                key={profile.id}
-                testID={`device-qr-${profile.id}`}
-                accessibilityRole="button"
-                accessibilityLabel={t(`device.qrBrand.${profile.id}`)}
-                onPress={() => onOpenQr(profile)}
-                style={[styles.qrCard, selected && styles.qrCardSelected]}
-              >
-                <Text style={styles.qrBrand}>{t(`device.qrBrand.${profile.id}`)}</Text>
-                <Text style={styles.qrMeta}>
-                  {t(profile.walletHint === 'metamask' ? 'device.qrWalletsMetamask' : 'device.qrWalletsRabby')}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        {localError ? (
-          <Text style={styles.error} testID="device-qr-error">
-            {localError}
-          </Text>
-        ) : null}
-      </View>
-    </Screen>
-    <Sheet
-      visible={passSheet}
-      title={t('device.passphrase')}
-      onClose={closePassSheet}
-      closeLabel={t('common.close')}
-      closeIcon={<Ionicons name="close" size={22} color={colors.text} />}
-      testID="device-passphrase-sheet"
-      overlay={
-        passPreparing ? <LoadingOverlay visible label={t('common.preparingWallet')} /> : null
-      }
-      footer={
-        <Button
-          testID="device-passphrase-apply"
-          label={t('device.passphraseApply')}
-          busy={passPreparing}
-          disabled={passPreparing}
-          onPress={() => void onApplyPassphrase()}
-        />
-      }
-    >
-      <Text style={styles.hint}>{t('device.passphraseHint')}</Text>
-      {localError || error ? (
-        <Text style={styles.error}>{localError ?? error}</Text>
-      ) : null}
-      <TextInput
-        {...secretInputProps}
-        testID="device-passphrase-input"
-        value={passDraft}
-        onChangeText={setPassDraft}
-        placeholder={t('device.passphrase')}
-        placeholderTextColor={colors.muted}
-        accessibilityLabel={t('device.passphrase')}
-        secureTextEntry
-        autoCapitalize="none"
-        textContentType="oneTimeCode"
-        style={styles.input}
-      />
-    </Sheet>
-    {passSheet || (qrSheet && qr?.format === 'crypto-seed') ? <SecretScreenshotBoundary /> : null}
-    <QrScanner
-      visible={scanOpen && !pending}
-      hint={t('device.qrScanHint')}
-      progressLabel={
-        scanProgress && scanProgress.expected > 0
-          ? t('device.qrScanProgress', {
-              received: scanProgress.received,
-              expected: scanProgress.expected,
-            })
-          : undefined
-      }
-      busy={scanBusy}
-      busyLabel={t('device.qrDecoding')}
-      deniedLabel={t('device.qrCameraDenied')}
-      allowLabel={t('device.qrAllowCamera')}
-      closeLabel={t('common.close')}
-      onClose={closeScan}
-      onPart={onScanPart}
-    />
-    <Sheet
-      visible={qrSheet}
-      title={
-        qr?.urKind === 'eth-signature' ||
-        qr?.urKind === 'crypto-psbt' ||
-        qr?.urKind === 'sol-signature' ||
-        qr?.urKind === 'cosmos-signature' ||
-        qr?.urKind === 'btc-signature' ||
-        (qr?.urKind === 'bbqr' && !qrProfile)
-          ? t('device.qrSignTitle')
-          : qrProfile
-            ? t(`device.qrBrand.${qrProfile.id}`)
-            : t('device.qrTitle')
-      }
-      onClose={() => {
-        setQrSheet(false);
-        setFormatSheet(false);
-        setFormatOpening(false);
-        setQrRefreshing(false);
-        setQr(null);
-        setQrProfile(null);
-      }}
-      closeLabel={t('common.close')}
-      closeIcon={<Ionicons name="close" size={22} color={colors.text} />}
-      testID="device-qr-sheet"
-      overlay={
-        pending ? (
-          <HostedSigningModal embedded />
-        ) : showFormatPicker && qrProfile && formatSheet ? (
-          <GroupedSelectSheet
-            embedded
-            visible={formatSheet}
-            title={t('device.qrFormat')}
-            selectedId={qrFormat}
-            groups={formatGroups}
-            onSelect={(id) => {
-              if (!isQrFormatId(id) || !qrProfile) {
-                setFormatSheet(false);
-                return;
-              }
-              if (id === qrFormat) {
-                setFormatSheet(false);
-                return;
-              }
-              onRefreshQrFormat(qrProfile, id);
-            }}
-            onClose={() => setFormatSheet(false)}
-            cancelLabel={t('common.cancel')}
-            searchPlaceholder={t('common.search')}
-            testIDPrefix="device-qr-format-"
-          />
-        ) : null
-      }
-    >
-      <Text style={styles.hint}>{qrHint}</Text>
-      {qr ? (
-        <>
-          <View style={styles.qrStage}>
-            <View
-              style={[
-                styles.qrMatrixWrap,
-                (qrRefreshing || formatOpening) && styles.qrMatrixDimmed,
-              ]}
-            >
-              <QrMatrix
-                value={qr.ur}
-                parts={qr.parts}
-                paused={formatBusy}
-              />
+
+        {!seed ? (
+          <View style={styles.seedAlertCard}>
+            <View style={styles.seedAlertTextWrap}>
+              <Text style={styles.seedAlertTitle} testID="device-need-seed">
+                {t('device.selectSeed')}
+              </Text>
+              <Text style={styles.hint}>{t('vault.empty')}</Text>
             </View>
-            {qrRefreshing || formatOpening ? (
-              <View style={styles.qrRefreshOverlay} pointerEvents="none">
-                <ActivityIndicator color={colors.ok} />
-                <Text style={styles.qrRefreshLabel}>{t('device.qrPreparing')}</Text>
-              </View>
-            ) : null}
+            <Button
+              testID="device-goto-vault"
+              label={t('pro.goToVault')}
+              compact
+              onPress={() => router.push('/(app)/vault')}
+            />
           </View>
-          <Text
-            style={styles.hint}
-            onPress={() => {
-              void onCopy('address', qr.address);
-            }}
-          >
-            {qr.address}
-          </Text>
-          {showFormatPicker && qrProfile ? (
-            <Pressable
-              testID="device-qr-path"
-              accessibilityRole="button"
-              accessibilityLabel={t('device.qrPathHint')}
-              disabled={formatBusy}
-              onPress={openFormatPicker}
-              style={({ pressed }) => [
-                styles.pathRow,
-                pressed && !formatBusy && styles.pathRowPressed,
-                formatBusy && styles.rowDisabled,
-              ]}
-            >
-              <View style={styles.pathCopy}>
-                <Text style={styles.pathValue}>{qr.path}</Text>
-                <Text style={styles.pathMeta}>{t('device.qrPathFollowsFormat')}</Text>
+        ) : null}
+
+        {transportTab === 'ble' ? (
+          <>
+            <HardwareDisplay
+              mode="idle"
+              brand={activeModel.brand}
+              modelId={activeModel.id}
+              modelName={activeModel.name}
+              transportLabel={
+                connected
+                  ? `${t('device.hostGatt')} · ${connectedLabel || 'GATT'}`
+                  : advertising
+                    ? t('device.advertising', { name: gapName(activeModel) })
+                    : `${gapName(activeModel)} · ${activeModel.protocol}`
+              }
+              statusLabel={connected ? 'GATT' : advertising ? 'ADV' : 'STANDBY'}
+              live={advertising || connected}
+              appName={isLedger ? ledgerAppLabel(currentApp) : undefined}
+              seedLabel={seed?.label}
+              seedXfp={seed?.xfp}
+              passphraseActive={sessionPassphraseApplied}
+              faultBadge={faultCode !== null ? `SW ${faultShort}` : null}
+            />
+
+            <View style={styles.selectorBar}>
+              <Text style={styles.groupLabel}>{t('device.kicker')}</Text>
+              <Pressable
+                testID="device-open-model-picker"
+                accessibilityRole="button"
+                onPress={() => setModelPickerOpen(true)}
+                style={styles.allModelsBtn}
+              >
+                <Text style={styles.allModelsText}>{t('pro.switchModel')}</Text>
+                <Ionicons name="chevron-down" size={14} color={colors.accent} />
+              </Pressable>
+            </View>
+
+            <View style={styles.faultCard}>
+              <Text style={styles.groupLabel}>{t('pro.faultTitle')}</Text>
+              <View style={styles.faultRow}>
+                {FAULT_OPTIONS.map((opt) => {
+                  const active = faultCode === opt.sw;
+                  return (
+                    <Pressable
+                      key={opt.key}
+                      testID={`fault-${opt.short}`}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      onPress={() => setFaultCode(opt.sw)}
+                      style={[
+                        styles.faultChip,
+                        active && (opt.sw === null ? styles.faultChipOk : styles.faultChipDanger),
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.faultChipLabel,
+                          active && (opt.sw === null ? { color: colors.ok } : { color: colors.danger }),
+                        ]}
+                      >
+                        {t(opt.key)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
-              {formatBusy ? (
-                <ActivityIndicator color={colors.ok} />
-              ) : (
-                <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-              )}
-            </Pressable>
-          ) : (
-            <Text style={styles.hint}>{qr.path}</Text>
-          )}
-          {showFormatPicker && qrProfile ? (
-            <Pressable
-              testID="device-qr-format"
-              accessibilityRole="button"
-              accessibilityLabel={t('device.qrFormat')}
-              disabled={formatBusy}
-              onPress={openFormatPicker}
-              style={({ pressed }) => [
-                styles.formatRow,
-                pressed && !formatBusy && styles.pathRowPressed,
-                formatBusy && styles.rowDisabled,
-              ]}
+            </View>
+
+            {BRANDS.map((brand) => (
+              <View key={brand} style={styles.group}>
+                <Text style={styles.groupLabel}>{BRAND_LABEL[brand]}</Text>
+                {ALL_MODELS.filter((item) => item.brand === brand).map((item) => {
+                  const ready = isSimulatable(item);
+                  const isSelected = activeModel.id === item.id;
+                  return (
+                    <DeviceCard
+                      key={item.id}
+                      model={item}
+                      selected={isSelected}
+                      enabled={ready}
+                      badge={ready ? undefined : t('device.notImplemented')}
+                      onSelect={() => onSelect(item)}
+                      localName={gapName(item)}
+                      localNameLabel={t('pro.localName')}
+                      serviceUuidLabel={t('pro.serviceUuid')}
+                      copyNameLabel={t('pro.copyName')}
+                      copyUuidLabel={t('pro.copyUuid')}
+                      peripheralId={settings.blePeripheralId}
+                      peripheralIdLabel={t('device.peripheralId')}
+                      peripheralIdHint={t('device.peripheralIdHint')}
+                      copyPeripheralIdLabel={t('device.copyPeripheralId')}
+                      onCopyName={() => void onCopy('name', gapName(item))}
+                      onCopyUuid={() => void onCopy('uuid', item.serviceUUID)}
+                      onCopyPeripheralId={
+                        settings.blePeripheralId
+                          ? () => void onCopy('peripheral', settings.blePeripheralId)
+                          : undefined
+                      }
+                    >
+                      {isSelected ? (
+                        <View style={styles.bezelActions}>
+                          {seed?.backup === 'slip39' && item.brand === 'ledger' ? (
+                            <Text style={styles.warnHint}>{t('device.slip39Ledger')}</Text>
+                          ) : null}
+
+                          {advertising ? (
+                            <>
+                              <Text style={styles.live}>
+                                {connected
+                                  ? t('device.hostGatt')
+                                  : t('device.advertising', { name: gapName(item) })}
+                              </Text>
+                              <Text style={styles.hint} testID="device-host-derive">
+                                {t('device.hostDerive')}
+                              </Text>
+                              {isLedger ? (
+                                <>
+                                  <Button
+                                    testID="device-select-app"
+                                    label={
+                                      appPicked || currentApp !== 'dashboard'
+                                        ? t('device.appSelected', { app: ledgerAppLabel(currentApp) })
+                                        : t('device.selectApp')
+                                    }
+                                    variant="secondary"
+                                    onPress={() => setAppSheet(true)}
+                                  />
+                                  <SelectSheet
+                                    visible={appSheet}
+                                    title={t('device.openApp')}
+                                    selectedId={currentApp}
+                                    testIDPrefix="device-app-"
+                                    options={pickerApps.map((app) => ({
+                                      id: app,
+                                      label: ledgerAppLabel(app),
+                                      chip: ledgerAppChip(app),
+                                    }))}
+                                    onSelect={(id) => {
+                                      setApp(id as LedgerApp);
+                                      setAppPicked(true);
+                                      setAppSheet(false);
+                                    }}
+                                    onClose={() => setAppSheet(false)}
+                                    cancelLabel={t('common.cancel')}
+                                    searchPlaceholder={t('common.search')}
+                                  />
+                                </>
+                              ) : null}
+                              {renderPassphraseButton()}
+                              <Button
+                                testID="device-stop"
+                                label={t('device.stop')}
+                                variant="danger"
+                                onPress={() => void stopSimulation()}
+                              />
+                            </>
+                          ) : (
+                            <>
+                              <Button
+                                testID="device-start"
+                                label={t('device.start')}
+                                busy={busy}
+                                disabled={!canStart || busy}
+                                onPress={() => void onStart()}
+                              />
+                              {renderPassphraseButton()}
+                            </>
+                          )}
+
+                          {error || localError ? (
+                            <Text style={styles.error} testID="device-error">
+                              {localError ?? error}
+                            </Text>
+                          ) : null}
+                        </View>
+                      ) : null}
+                    </DeviceCard>
+                  );
+                })}
+              </View>
+            ))}
+          </>
+        ) : null}
+
+        <View style={styles.group}>
+          <View style={styles.qrToolbarCard}>
+            <View style={styles.qrToolbarHead}>
+              <View style={styles.seedAlertTextWrap}>
+                <Text style={styles.groupLabel}>{t('device.qrGroup')}</Text>
+                <Text style={styles.qrActiveSeed}>
+                  {seed ? `${seed.label}${seed.xfp ? ` · XFP ${seed.xfp}` : ''}` : t('settings.none')}
+                </Text>
+              </View>
+              {sessionPassphraseApplied ? <Text style={styles.ppPill}>+PP</Text> : null}
+            </View>
+            {transportTab === 'qr' ? renderPassphraseButton() : null}
+            <Button
+              testID="device-qr-scan"
+              label={t('device.qrScan')}
+              variant="primary"
+              onPress={onOpenScan}
+            />
+            <Text style={styles.hint}>{t('device.qrScanHint')}</Text>
+          </View>
+
+          <View style={styles.qrGrid}>
+            {QR_PROFILES.map((profile) => {
+              const selected = qrSheet && qrProfile?.id === profile.id;
+              return (
+                <Pressable
+                  key={profile.id}
+                  testID={`device-qr-${profile.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={t(`device.qrBrand.${profile.id}`)}
+                  onPress={() => onOpenQr(profile)}
+                  style={[styles.qrCard, selected && styles.qrCardSelected]}
+                >
+                  <Text style={styles.qrBrand}>{t(`device.qrBrand.${profile.id}`)}</Text>
+                  <Text style={styles.qrMeta}>
+                    {t(
+                      profile.walletHint === 'metamask'
+                        ? 'device.qrWalletsMetamask'
+                        : 'device.qrWalletsRabby',
+                    )}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {localError ? (
+            <Text style={styles.error} testID="device-qr-error">
+              {localError}
+            </Text>
+          ) : null}
+        </View>
+      </Screen>
+
+      <GroupedSelectSheet
+        visible={modelPickerOpen}
+        title={t('pro.switchModel')}
+        selectedId={activeModel.id}
+        groups={modelGroups}
+        onSelect={(id) => {
+          const found = ALL_MODELS.find((m) => m.id === id);
+          if (found && isSimulatable(found)) {
+            onSelect(found);
+          }
+          setModelPickerOpen(false);
+        }}
+        onClose={() => setModelPickerOpen(false)}
+        cancelLabel={t('common.cancel')}
+        searchPlaceholder={t('common.search')}
+        testIDPrefix="picker-model-"
+      />
+
+      <Sheet
+        visible={passSheet}
+        title={t('device.passphrase')}
+        onClose={closePassSheet}
+        closeLabel={t('common.close')}
+        closeIcon={<Ionicons name="close" size={22} color={colors.text} />}
+        testID="device-passphrase-sheet"
+        overlay={
+          passPreparing ? <LoadingOverlay visible label={t('common.preparingWallet')} /> : null
+        }
+        footer={
+          <Button
+            testID="device-passphrase-apply"
+            label={t('device.passphraseApply')}
+            busy={passPreparing}
+            disabled={passPreparing}
+            onPress={() => void onApplyPassphrase()}
+          />
+        }
+      >
+        <Text style={styles.hint}>{t('device.passphraseHint')}</Text>
+        {localError || error ? <Text style={styles.error}>{localError ?? error}</Text> : null}
+        <TextInput
+          {...secretInputProps}
+          testID="device-passphrase-input"
+          value={passDraft}
+          onChangeText={setPassDraft}
+          placeholder={t('device.passphrase')}
+          placeholderTextColor={colors.muted}
+          accessibilityLabel={t('device.passphrase')}
+          secureTextEntry
+          autoCapitalize="none"
+          textContentType="oneTimeCode"
+          style={styles.input}
+        />
+      </Sheet>
+
+      {passSheet || (qrSheet && qr?.format === 'crypto-seed') ? <SecretScreenshotBoundary /> : null}
+
+      <QrScanner
+        visible={scanOpen && !pending}
+        hint={t('device.qrScanHint')}
+        progressLabel={
+          scanProgress && scanProgress.expected > 0
+            ? t('device.qrScanProgress', {
+                received: scanProgress.received,
+                expected: scanProgress.expected,
+              })
+            : undefined
+        }
+        busy={scanBusy}
+        busyLabel={t('device.qrDecoding')}
+        deniedLabel={t('device.qrCameraDenied')}
+        allowLabel={t('device.qrAllowCamera')}
+        closeLabel={t('common.close')}
+        onClose={closeScan}
+        onPart={onScanPart}
+      />
+
+      <Sheet
+        visible={qrSheet}
+        title={
+          qr?.urKind === 'eth-signature' ||
+          qr?.urKind === 'crypto-psbt' ||
+          qr?.urKind === 'sol-signature' ||
+          qr?.urKind === 'cosmos-signature' ||
+          qr?.urKind === 'btc-signature' ||
+          (qr?.urKind === 'bbqr' && !qrProfile)
+            ? t('device.qrSignTitle')
+            : qrProfile
+              ? t(`device.qrBrand.${qrProfile.id}`)
+              : t('device.qrTitle')
+        }
+        onClose={() => {
+          setQrSheet(false);
+          setFormatSheet(false);
+          setFormatOpening(false);
+          setQrRefreshing(false);
+          setQr(null);
+          setQrProfile(null);
+        }}
+        closeLabel={t('common.close')}
+        closeIcon={<Ionicons name="close" size={22} color={colors.text} />}
+        testID="device-qr-sheet"
+        overlay={
+          pending ? (
+            <HostedSigningModal embedded />
+          ) : showFormatPicker && qrProfile && formatSheet ? (
+            <GroupedSelectSheet
+              embedded
+              visible={formatSheet}
+              title={t('device.qrFormat')}
+              selectedId={qrFormat}
+              groups={formatGroups}
+              onSelect={(id) => {
+                if (!isQrFormatId(id) || !qrProfile) {
+                  setFormatSheet(false);
+                  return;
+                }
+                if (id === qrFormat) {
+                  setFormatSheet(false);
+                  return;
+                }
+                onRefreshQrFormat(qrProfile, id);
+              }}
+              onClose={() => setFormatSheet(false)}
+              cancelLabel={t('common.cancel')}
+              searchPlaceholder={t('common.search')}
+              testIDPrefix="device-qr-format-"
+            />
+          ) : null
+        }
+      >
+        <Text style={styles.hint}>{qrHint}</Text>
+        {qr ? (
+          <>
+            <View style={styles.qrStage}>
+              <View
+                style={[
+                  styles.qrMatrixWrap,
+                  (qrRefreshing || formatOpening) && styles.qrMatrixDimmed,
+                ]}
+              >
+                <QrMatrix
+                  value={qr.ur}
+                  parts={qr.parts}
+                  paused={formatBusy}
+                  sensitive={isSensitiveQr}
+                />
+              </View>
+              {qrRefreshing || formatOpening ? (
+                <View style={styles.qrRefreshOverlay} pointerEvents="none">
+                  <ActivityIndicator color={colors.accent} />
+                  <Text style={styles.qrRefreshLabel}>{t('device.qrPreparing')}</Text>
+                </View>
+              ) : null}
+            </View>
+            <Text
+              style={styles.qrAddress}
+              onPress={() => {
+                void onCopy('address', qr.address);
+              }}
             >
-              <Text style={styles.formatLabel}>{t('device.qrFormat')}</Text>
-              <View style={styles.formatValueWrap}>
-                <Text style={styles.formatValue}>{t(`device.qrFormatOption.${qrFormat}`)}</Text>
+              {qr.address}
+            </Text>
+            {showFormatPicker && qrProfile ? (
+              <Pressable
+                testID="device-qr-path"
+                accessibilityRole="button"
+                accessibilityLabel={t('device.qrPathHint')}
+                disabled={formatBusy}
+                onPress={openFormatPicker}
+                style={({ pressed }) => [
+                  styles.pathRow,
+                  pressed && !formatBusy && styles.pathRowPressed,
+                  formatBusy && styles.rowDisabled,
+                ]}
+              >
+                <View style={styles.pathCopy}>
+                  <Text style={styles.pathValue}>{qr.path}</Text>
+                  <Text style={styles.pathMeta}>{t('device.qrPathFollowsFormat')}</Text>
+                </View>
                 {formatBusy ? (
-                  <ActivityIndicator color={colors.ok} />
+                  <ActivityIndicator color={colors.accent} />
                 ) : (
                   <Ionicons name="chevron-forward" size={16} color={colors.muted} />
                 )}
-              </View>
-            </Pressable>
-          ) : null}
-        </>
-      ) : null}
-    </Sheet>
+              </Pressable>
+            ) : (
+              <Text style={styles.hint}>{qr.path}</Text>
+            )}
+            {showFormatPicker && qrProfile ? (
+              <Pressable
+                testID="device-qr-format"
+                accessibilityRole="button"
+                accessibilityLabel={t('device.qrFormat')}
+                disabled={formatBusy}
+                onPress={openFormatPicker}
+                style={({ pressed }) => [
+                  styles.formatRow,
+                  pressed && !formatBusy && styles.pathRowPressed,
+                  formatBusy && styles.rowDisabled,
+                ]}
+              >
+                <Text style={styles.formatLabel}>{t('device.qrFormat')}</Text>
+                <View style={styles.formatValueWrap}>
+                  <Text style={styles.formatValue}>{t(`device.qrFormatOption.${qrFormat}`)}</Text>
+                  {formatBusy ? (
+                    <ActivityIndicator color={colors.accent} />
+                  ) : (
+                    <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+                  )}
+                </View>
+              </Pressable>
+            ) : null}
+          </>
+        ) : null}
+      </Sheet>
     </>
   );
 }
@@ -799,11 +978,113 @@ const styles = StyleSheet.create({
     gap: space.md,
   },
   skeleton: {
-    minHeight: 72,
+    height: 76,
+    borderRadius: radius.md,
+    borderWidth: hairline,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  seedAlertCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.md,
+    padding: space.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.warn,
+    backgroundColor: colors.warnDim,
+  },
+  seedAlertTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  seedAlertTitle: {
+    color: colors.warn,
+    fontFamily: fonts.sansSemi,
+    fontSize: 14,
+  },
+  selectorBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
+    flexWrap: 'wrap',
+  },
+  brandPills: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  brandPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    borderWidth: hairline,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  brandDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  brandPillText: {
+    color: colors.muted,
+    fontFamily: fonts.monoMedium,
+    fontSize: 11,
+  },
+  allModelsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.sm,
+    borderWidth: hairline,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.accentDim,
+  },
+  allModelsText: {
+    color: colors.accent,
+    fontFamily: fonts.monoMedium,
+    fontSize: 11,
+  },
+  modelStrip: {
+    gap: 8,
+    paddingVertical: 2,
+  },
+  modelChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: radius.sm,
     borderWidth: hairline,
     borderColor: colors.border,
     backgroundColor: colors.card,
+    gap: 2,
+  },
+  modelChipOn: {
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceInteractive,
+  },
+  modelChipOff: {
+    opacity: 0.4,
+  },
+  modelChipName: {
+    color: colors.text,
+    fontFamily: fonts.sansSemi,
+    fontSize: 13,
+  },
+  modelChipNameOn: {
+    color: colors.accent,
+  },
+  modelChipProto: {
+    color: colors.muted,
+    fontFamily: fonts.mono,
+    fontSize: 10,
   },
   group: {
     gap: space.sm,
@@ -819,28 +1100,90 @@ const styles = StyleSheet.create({
     marginTop: space.sm,
     gap: space.sm,
   },
-  hint: {
-    color: colors.muted,
-    fontFamily: fonts.sans,
-    fontSize: 13,
-    lineHeight: 18,
-  },
   live: {
     color: colors.ok,
     fontFamily: fonts.monoMedium,
     fontSize: 12,
   },
+  hint: {
+    color: colors.muted,
+    fontFamily: fonts.sans,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  warnHint: {
+    color: colors.warn,
+    fontFamily: fonts.sansMedium,
+    fontSize: 13,
+    lineHeight: 19,
+  },
   error: {
     color: colors.danger,
+    fontFamily: fonts.sans,
+    fontSize: 13,
   },
-  input: {
+  faultCard: {
+    backgroundColor: colors.card,
     borderWidth: hairline,
     borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: space.md,
+    gap: space.sm,
+  },
+  faultRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  faultChip: {
+    borderWidth: hairline,
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
     borderRadius: radius.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  faultChipOk: {
+    borderColor: colors.ok,
+    backgroundColor: colors.okDim,
+  },
+  faultChipDanger: {
+    borderColor: colors.danger,
+    backgroundColor: colors.dangerDim,
+  },
+  faultChipLabel: {
+    color: colors.muted,
+    fontFamily: fonts.monoMedium,
+    fontSize: 11,
+  },
+  qrToolbarCard: {
+    backgroundColor: colors.card,
+    borderWidth: hairline,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: space.md,
+    gap: space.sm,
+  },
+  qrToolbarHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  qrActiveSeed: {
     color: colors.text,
-    fontFamily: fonts.mono,
-    paddingHorizontal: space.md,
-    minHeight: 40,
+    fontFamily: fonts.sansSemi,
+    fontSize: 15,
+  },
+  ppPill: {
+    color: colors.warn,
+    fontFamily: fonts.monoBold,
+    fontSize: 11,
+    backgroundColor: colors.warnDim,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
   },
   qrGrid: {
     flexDirection: 'row',
@@ -848,19 +1191,19 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   qrCard: {
+    width: '48%',
     flexGrow: 1,
-    flexBasis: 150,
-    maxWidth: '48%',
+    minWidth: 140,
     backgroundColor: colors.card,
     borderColor: colors.border,
     borderWidth: hairline,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
     padding: space.md,
-    minHeight: 72,
     gap: 4,
   },
   qrCardSelected: {
-    borderColor: colors.accent,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.bgElevated,
   },
   qrBrand: {
     color: colors.text,
@@ -870,59 +1213,72 @@ const styles = StyleSheet.create({
   qrMeta: {
     color: colors.muted,
     fontFamily: fonts.mono,
-    fontSize: 10,
-    letterSpacing: 0.4,
+    fontSize: 11,
   },
   qrStage: {
-    alignSelf: 'center',
-    width: 280,
-    height: 280,
-    justifyContent: 'center',
+    position: 'relative',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
-    overflow: 'hidden',
+    justifyContent: 'center',
   },
   qrMatrixWrap: {
-    width: 280,
-    height: 280,
-    backgroundColor: '#ffffff',
+    opacity: 1,
   },
   qrMatrixDimmed: {
-    opacity: 0.22,
+    opacity: 0.2,
   },
   qrRefreshOverlay: {
-    ...StyleSheet.absoluteFill,
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.sm,
-    backgroundColor: 'rgba(7, 8, 10, 0.28)',
   },
   qrRefreshLabel: {
     color: colors.text,
     fontFamily: fonts.monoMedium,
-    fontSize: 11,
-    letterSpacing: 0.8,
+    fontSize: 12,
+  },
+  qrAddress: {
+    color: colors.accent,
+    fontFamily: fonts.mono,
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  input: {
+    borderWidth: hairline,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.bg,
+    borderRadius: radius.sm,
+    color: colors.text,
+    fontFamily: fonts.mono,
+    paddingHorizontal: space.md,
+    minHeight: 44,
   },
   pathRow: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space.md,
+    minHeight: 50,
     borderRadius: radius.sm,
     borderWidth: hairline,
     borderColor: colors.border,
     backgroundColor: colors.card,
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
   },
   pathRowPressed: {
-    opacity: 0.85,
+    opacity: 0.8,
+  },
+  rowDisabled: {
+    opacity: 0.45,
   },
   pathCopy: {
     flex: 1,
     gap: 2,
-    minWidth: 0,
   },
   pathValue: {
     color: colors.text,
@@ -933,38 +1289,34 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontFamily: fonts.sans,
     fontSize: 11,
-    lineHeight: 15,
   },
   formatRow: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space.md,
+    minHeight: 46,
     borderRadius: radius.sm,
     borderWidth: hairline,
     borderColor: colors.border,
     backgroundColor: colors.card,
     paddingHorizontal: space.md,
-    paddingVertical: space.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
   },
   formatLabel: {
     color: colors.muted,
-    fontFamily: fonts.sans,
-    fontSize: 13,
+    fontFamily: fonts.monoMedium,
+    fontSize: 11,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
   },
   formatValueWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    flexShrink: 1,
+    gap: 6,
   },
   formatValue: {
-    color: colors.text,
+    color: colors.accent,
     fontFamily: fonts.sansSemi,
-    fontSize: 13,
-  },
-  rowDisabled: {
-    opacity: 0.45,
+    fontSize: 14,
   },
 });

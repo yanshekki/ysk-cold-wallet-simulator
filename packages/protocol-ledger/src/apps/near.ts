@@ -55,6 +55,7 @@ export type NearContext = {
   slotId: string;
   entropy: Uint8Array;
   backup?: BackupKind;
+  confirmSilentPublic?: boolean;
   session: NearSession;
 };
 
@@ -96,9 +97,9 @@ export async function handleNearApdu(apdu: Apdu, ctx: NearContext): Promise<Uint
       return encodeResponse(nearVersionBytes(), SW_OK);
     case INS_GET_PUBLIC_KEY:
     case INS_GET_PUBLIC_KEY_LEGACY:
-      return handleGetPublicKey(apdu, ctx, apdu.p1 !== P1_SILENT);
+      return handleGetPublicKey(apdu, ctx, apdu.p1 !== P1_SILENT || Boolean(ctx.confirmSilentPublic));
     case INS_GET_WALLET_ID:
-      return handleGetPublicKey(apdu, ctx, false);
+      return handleGetPublicKey(apdu, ctx, Boolean(ctx.confirmSilentPublic));
     case INS_SIGN_TRANSACTION:
       return handleSign(apdu, ctx, 'transaction');
     case INS_SIGN_NEP413:

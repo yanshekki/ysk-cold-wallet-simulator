@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Keyboard, View } from 'react-native';
+import { AppState as RNAppState, Keyboard, View, type AppStateStatus } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { setUserActivityReporter, userActivityViewProps } from '@cws/ui';
 import type {
@@ -97,6 +97,9 @@ type AppStateValue = {
   pairingCode: string | null;
   sessionPassphraseApplied: boolean;
   passphraseFingerprint: string | null;
+  faultCode: number | null;
+  setFaultCode: (sw: number | null) => void;
+  cancelPairing: () => void;
   error: string | null;
   toast: string | null;
   settings: AppSettings;
@@ -149,6 +152,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [pairingCode, setPairingCode] = useState<string | null>(null);
   const [sessionPassphraseApplied, setSessionPassphraseApplied] = useState(false);
   const [passphraseFingerprint, setPassphraseFingerprint] = useState<string | null>(null);
+  const [faultCode, setFaultCodeState] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
@@ -163,12 +167,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const currentAppRef = useRef<LedgerApp>('dashboard');
   const connectedRef = useRef(false);
   const entropyRef = useRef<Uint8Array | null>(null);
+  const faultCodeRef = useRef<number | null>(null);
   const spawnHandlerRef = useRef<() => ProtocolHandler>(() => {
     throw new Error('handler factory not ready');
   });
   const pendingRef = useRef<PendingConfirm | null>(null);
+  const confirmQueueRef = useRef<Promise<void>>(Promise.resolve());
   const publicReadBatchRef = useRef(new PublicReadBatch());
   const bleHostResolveRef = useRef<((ok: boolean) => void) | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const osAuthActiveRef = useRef(false);
   const secretSession = useRef(new SecretSession());
   const qrSession = useRef(new QrAirgapSession());
   const logSeq = useRef(0);
@@ -188,7 +196,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const entryNote = note && note !== 'GATT write' && note !== 'GATT notify' ? note : decoded.note;
       const entryChannel = channel ?? decoded.channel;
       const storedHex = redactLogHex(hex, entryNote);
-      console.log(`[cws-${entryChannel}] ${direction} ${entryNote} ${storedHex}`.trim());
+      if (isDevBuild()) {
+        console.log(`[cws-${entryChannel}] ${direction} ${entryNote} ${storedHex}`.trim());
+      }
       appendLogEntry(
         {
           id: `log-${logSeq.current++}`,
@@ -205,13 +215,38 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   );
 
   const appendAppLog = useCallback((channel: LogChannel, note: string, hex = '') => {
-    appendLog(channel === 'error' ? 'out' : 'out', hex, note, channel);
+    appendLog('out', hex, note, channel);
   }, [appendLog]);
 
   const showToast = useCallback((message: string) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
     setToast(message);
-    setTimeout(() => setToast(null), 1600);
+    toastTimerRef.current = setTimeout(() => {
+      toastTimerRef.current = null;
+      setToast(null);
+    }, 2200);
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const setFaultCode = useCallback((sw: number | null) => {
+    faultCodeRef.current = sw;
+    setFaultCodeState(sw);
+    handlerRef.current?.setFaultCode?.(sw);
+    if (sw !== null) {
+      appendAppLog('apdu', `fault inject 0x${sw.toString(16).padStart(4, '0')}`);
+    } else {
+      appendAppLog('apdu', 'fault inject cleared');
+    }
+  }, [appendAppLog]);
 
   const runWithLoading = useCallback(async <T,>(label: string, work: (signal: AbortSignal) => Promise<T>): Promise<T> => {
     const result = await runWalletPrep({
@@ -249,6 +284,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const selectSeed = useCallback((slot: SeedSlot | null) => {
+    if (seedRef.current?.id !== slot?.id) {
+      secretSession.current.wipe();
+      setSessionPassphraseApplied(false);
+      setPassphraseFingerprint(null);
+    }
     setSeed(slot);
     seedRef.current = slot;
     void saveActiveSlotId(slot?.id ?? null);
@@ -257,50 +297,53 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const confirmation = useMemo<ConfirmationPort>(
     () => ({
       confirm(request) {
-        return new Promise<boolean>((resolve) => {
-          void (async () => {
-            if (request.kind === 'address' && publicReadBatchRef.current.take()) {
-              resolve(true);
-              return;
-            }
-            if (bleSignHostGate.needsConfirm(request.kind, false)) {
-              const centralId = bleSignHostGate.currentCentral();
-              const linked = await centralHasLinkKey(centralId, async (id) => {
-                const ble = await import('munim-bluetooth');
-                return ble.getBondState(id);
+        const run = async (): Promise<boolean> => {
+          if (request.kind === 'address' && publicReadBatchRef.current.take()) {
+            return true;
+          }
+          if (bleSignHostGate.needsConfirm(request.kind, false)) {
+            const centralId = bleSignHostGate.currentCentral();
+            const linked = await centralHasLinkKey(centralId, async (id) => {
+              const ble = await import('munim-bluetooth');
+              return ble.getBondState(id);
+            });
+            if (linked) {
+              bleSignHostGate.allowCurrent();
+            } else if (bleSignHostGate.needsConfirm(request.kind, false)) {
+              const allowed = await new Promise<boolean>((allowResolve) => {
+                bleHostResolveRef.current = allowResolve;
+                setBleHostCentral(centralId ?? '');
               });
-              if (linked) {
-                bleSignHostGate.allowCurrent();
-              } else if (bleSignHostGate.needsConfirm(request.kind, false)) {
-                const allowed = await new Promise<boolean>((allowResolve) => {
-                  bleHostResolveRef.current = allowResolve;
-                  setBleHostCentral(centralId ?? '');
-                });
-                if (!allowed) {
-                  appendLog('out', '', `ble host reject ${request.kind}`, 'sign');
-                  resolve(false);
-                  return;
-                }
-                bleSignHostGate.allowCurrent();
+              if (!allowed) {
+                appendLog('out', '', `ble host reject ${request.kind}`, 'sign');
+                return false;
               }
+              bleSignHostGate.allowCurrent();
             }
-            const shown =
-              request.kind === 'address'
-                ? {
-                    ...request,
-                    message: `${request.message}\n${translate(settingsRef.current.language, 'signing.publicBatch', {
-                      extra: PUBLIC_READ_BATCH - 1,
-                      seconds: PUBLIC_READ_BATCH_MS / 1000,
-                    })}`,
-                  }
-                : request;
+          }
+          const shown =
+            request.kind === 'address'
+              ? {
+                  ...request,
+                  message: `${request.message}\n${translate(settingsRef.current.language, 'signing.publicBatch', {
+                    extra: PUBLIC_READ_BATCH - 1,
+                    seconds: PUBLIC_READ_BATCH_MS / 1000,
+                  })}`,
+                }
+              : request;
+          return new Promise<boolean>((resolve) => {
             pendingRef.current = { request: shown, resolve };
             setPending(shown);
             appendLog('out', '', `${request.kind} ${request.title}`, request.kind === 'open-app' ? 'app' : 'sign');
-          })().catch(() => {
-            resolve(false);
           });
-        });
+        };
+
+        const resultPromise = confirmQueueRef.current.then(run, run);
+        confirmQueueRef.current = resultPromise.then(
+          () => undefined,
+          () => undefined,
+        );
+        return resultPromise.catch(() => false);
       },
       async getPassphrase() {
         return undefined;
@@ -314,7 +357,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       onPairingCode(code) {
         setPairingCode(code);
         if (code) {
-          appendLog('out', '', `pairing ${code}`, 'pair');
+          appendLog('out', '', 'pairing code displayed', 'pair');
         }
       },
     }),
@@ -353,6 +396,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const unlock = useCallback(async () => {
+    osAuthActiveRef.current = true;
     try {
       const ok = await requestUnlock(translate(settingsRef.current.language, 'unlock.prompt'));
       if (ok) {
@@ -364,13 +408,17 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       setError(translate(settingsRef.current.language, err instanceof Error ? err.message : 'unlock.failed'));
       return false;
+    } finally {
+      osAuthActiveRef.current = false;
     }
   }, []);
 
   const stopSimulation = useCallback(async () => {
     await peripheralRef.current?.stop();
     peripheralRef.current = null;
+    handlerRef.current?.wipe?.();
     handlerRef.current = null;
+    entropyRef.current?.fill(0);
     entropyRef.current = null;
     connectedRef.current = false;
     currentAppRef.current = 'dashboard';
@@ -396,6 +444,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     appendAppLog('ble', 'advertise stop');
   }, [appendAppLog]);
 
+  const cancelPairing = useCallback(() => {
+    setPairingCode(null);
+    handlerRef.current?.resetLink?.();
+    void stopSimulation();
+  }, [stopSimulation]);
+
   const lock = useCallback(() => {
     idleRef.current?.stop();
     void stopSimulation();
@@ -415,19 +469,35 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     };
     setUserActivityReporter(onActivity);
     const keyboard = Keyboard.addListener('keyboardDidShow', onActivity);
+    const appStateSub = RNAppState.addEventListener('change', (nextState: AppStateStatus) => {
+      if (nextState === 'active') {
+        idleRef.current?.checkExpired();
+      } else if (
+        nextState === 'background' &&
+        settingsRef.current.lockOnBackground &&
+        !osAuthActiveRef.current &&
+        idleRef.current?.isArmed()
+      ) {
+        lockRef.current();
+      }
+    });
     return () => {
       setUserActivityReporter(null);
       keyboard.remove();
+      appStateSub.remove();
     };
   }, []);
 
   const refreshNear = useCallback(
     async (slot: SeedSlot) => {
       appendAppLog('near', 'near: derive');
+      let entropy: Uint8Array | null = null;
+      let seedBytes: Uint8Array | null = null;
       try {
-        const entropy = await loadEntropy(slot.id);
-        const seedBytes =
-          secretSession.current.copySeed() ?? toBip32Seed(entropy, slot.backup ?? 'bip39', '');
+        entropy = await loadEntropy(slot.id);
+        seedBytes =
+          (seedRef.current?.id === slot.id ? secretSession.current.copySeed() : undefined) ??
+          toBip32Seed(entropy, slot.backup ?? 'bip39', '', slot.wordlist ?? 'en');
         const status = ensureNearAccount(seedBytes, slot);
         const updated = await updateSlotMeta({
           ...slot,
@@ -445,6 +515,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         const message = err instanceof Error ? err.message : 'NEAR failed';
         appendAppLog('error', `near: ${message}`);
         throw err;
+      } finally {
+        entropy?.fill(0);
+        seedBytes?.fill(0);
       }
     },
     [appendAppLog],
@@ -533,6 +606,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     const seedBytes = secretSession.current.copySeed();
     if (seedBytes) {
       handler.replaceSeed?.(seedBytes, secretSession.current.copyIcarusRoot());
+      seedBytes.fill(0);
+    }
+    if (faultCodeRef.current !== null) {
+      handler.setFaultCode?.(faultCodeRef.current);
     }
     return handler;
   }, [appendAppLog, confirmation, model]);
@@ -556,13 +633,17 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setError(null);
     await peripheralRef.current?.stop();
     peripheralRef.current = null;
+    handlerRef.current?.wipe?.();
+    handlerRef.current = null;
+    entropyRef.current?.fill(0);
+    entropyRef.current = null;
     secretSession.current.wipe();
     setSessionPassphraseApplied(false);
     setPassphraseFingerprint(null);
     try {
       const entropy = await loadEntropy(active.id);
       entropyRef.current = entropy;
-      secretSession.current.load(entropy, active.backup ?? 'bip39');
+      secretSession.current.load(entropy, active.backup ?? 'bip39', active.wordlist ?? 'en');
       setLoading(translate(settingsRef.current.language, 'device.starting'));
       await yieldOverlayPaint();
       handlerRef.current = spawnHandlerRef.current();
@@ -573,6 +654,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const handle = await startAdvertising(model, () => handlerRef.current!, {
         onConnected: (id) => {
           if (!connectedRef.current) {
+            handlerRef.current?.wipe?.();
             handlerRef.current = spawnHandlerRef.current();
             currentAppRef.current = 'dashboard';
             setCurrentApp('dashboard');
@@ -588,6 +670,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           handlerRef.current?.resetLink?.();
           bleSignHostGate.reset();
           publicReadBatchRef.current.reset();
+          if (bleHostResolveRef.current) {
+            bleHostResolveRef.current(false);
+            bleHostResolveRef.current = null;
+            setBleHostCentral(null);
+          }
+          if (pendingRef.current) {
+            pendingRef.current.resolve(false);
+            pendingRef.current = null;
+            setPending(null);
+          }
           setPairingCode(null);
           setConnected(false);
           setConnectedLabel('');
@@ -615,7 +707,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setCurrentApp(handlerRef.current?.getApp?.() ?? currentAppRef.current);
     } catch (err) {
       secretSession.current.wipe();
+      handlerRef.current?.wipe?.();
       handlerRef.current = null;
+      entropyRef.current?.fill(0);
+      entropyRef.current = null;
       const message = err instanceof Error ? err.message : 'errors.advertiseFailed';
       const shown = translate(settingsRef.current.language, message);
       setError(shown);
@@ -628,14 +723,18 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     if (!active) {
       throw new Error('errors.selectSeed');
     }
+    let entropy: Uint8Array | undefined;
     let seedBytes = secretSession.current.copySeed();
-    if (!seedBytes) {
-      const entropy = await loadEntropy(active.id);
-      seedBytes = toBip32Seed(entropy, active.backup ?? 'bip39', '');
+    if (!seedBytes || format === 'crypto-seed') {
+      entropy = await loadEntropy(active.id);
+      if (!seedBytes) {
+        seedBytes = toBip32Seed(entropy, active.backup ?? 'bip39', '', active.wordlist ?? 'en');
+      }
     }
     try {
       return await exportQrAccountWithPolicy({
         seed: seedBytes,
+        entropy: (active.backup ?? 'bip39') === 'bip39' ? entropy : undefined,
         profile,
         format,
         confirmation,
@@ -643,6 +742,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       });
     } finally {
       seedBytes.fill(0);
+      entropy?.fill(0);
     }
   }, [confirmation]);
 
@@ -656,10 +756,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       if (!active) {
         throw new Error('errors.selectSeed');
       }
+      let entropy: Uint8Array | undefined;
       let seedBytes = secretSession.current.copySeed();
       if (!seedBytes) {
-        const entropy = await loadEntropy(active.id);
-        seedBytes = toBip32Seed(entropy, active.backup ?? 'bip39', '');
+        entropy = await loadEntropy(active.id);
+        seedBytes = toBip32Seed(entropy, active.backup ?? 'bip39', '', active.wordlist ?? 'en');
       }
       try {
         const result = await qrSession.current.receive(part, {
@@ -672,6 +773,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         return result;
       } finally {
         seedBytes.fill(0);
+        entropy?.fill(0);
       }
     },
     [appendAppLog, confirmation],
@@ -689,6 +791,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     if (signal?.aborted) {
       return false;
     }
+    osAuthActiveRef.current = true;
     try {
       if (!(await reauthBeforeReveal(translate(settingsRef.current.language, 'unlock.prompt')))) {
         return false;
@@ -696,6 +799,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       setError(translate(settingsRef.current.language, err instanceof Error ? err.message : 'unlock.failed'));
       return false;
+    } finally {
+      osAuthActiveRef.current = false;
     }
     if (signal?.aborted) {
       return false;
@@ -705,6 +810,18 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       return false;
     }
     try {
+      if (!secretSession.current.hasSecret) {
+        const active = seedRef.current;
+        if (!active) {
+          throw new Error('errors.selectSeed');
+        }
+        const ent = await loadEntropy(active.id);
+        try {
+          secretSession.current.load(ent, active.backup ?? 'bip39', active.wordlist ?? 'en');
+        } finally {
+          ent.fill(0);
+        }
+      }
       secretSession.current.applyPassphraseText(value);
     } catch (err) {
       setError(translate(settingsRef.current.language, err instanceof Error ? err.message : 'errors.passphraseFailed'));
@@ -713,6 +830,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     const seedBytes = secretSession.current.copySeed();
     if (seedBytes) {
       handlerRef.current?.replaceSeed?.(seedBytes, secretSession.current.copyIcarusRoot());
+      seedBytes.fill(0);
     }
     setSessionPassphraseApplied(secretSession.current.passphraseApplied);
     setPassphraseFingerprint(
@@ -726,6 +844,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     const seedBytes = secretSession.current.copySeed();
     if (seedBytes) {
       handlerRef.current?.replaceSeed?.(seedBytes, secretSession.current.copyIcarusRoot());
+      seedBytes.fill(0);
     }
     setSessionPassphraseApplied(false);
     setPassphraseFingerprint(null);
@@ -733,16 +852,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const resolveSigning = useCallback(async (ok: boolean) => {
     const request = pendingRef.current?.request;
-    // Release always re-auths after HoldToConfirm for signatures and seed
-    // export. Hold alone is not enough if another app can drive the press.
-    // Debug session unlock still skips the OS prompt. This re-check does not:
-    // a seed QR sitting under another modal must still show the authenticator.
     const reauth = needsSignReauth({
       kind: request?.kind,
       signReauth: settingsRef.current.signReauth,
       devBuild: isDevBuild(),
     });
     if (ok && reauth) {
+      osAuthActiveRef.current = true;
       try {
         if (!(await requestUnlock(translate(settingsRef.current.language, 'unlock.prompt'), { requireOsPrompt: true }))) {
           pendingRef.current?.resolve(false);
@@ -758,6 +874,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         appendAppLog('sign', 'reject');
         setError(translate(settingsRef.current.language, err instanceof Error ? err.message : 'unlock.failed'));
         return;
+      } finally {
+        osAuthActiveRef.current = false;
       }
     }
     if (request?.kind === 'address') {
@@ -770,7 +888,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     pendingRef.current?.resolve(ok);
     pendingRef.current = null;
     setPending(null);
-    appendAppLog(ok ? 'sign' : 'sign', ok ? 'confirm' : 'reject');
+    appendAppLog('sign', ok ? 'confirm' : 'reject');
   }, [appendAppLog]);
 
   const value = useMemo<AppStateValue>(
@@ -788,6 +906,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       pairingCode,
       sessionPassphraseApplied,
       passphraseFingerprint,
+      faultCode,
+      setFaultCode,
+      cancelPairing,
       error,
       toast,
       settings,
@@ -836,6 +957,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       resetQrScan,
       disclaimerAccepted,
       error,
+      faultCode,
+      setFaultCode,
+      cancelPairing,
       hydrated,
       loading,
       lock,

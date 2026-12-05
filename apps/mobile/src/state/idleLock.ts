@@ -31,6 +31,7 @@ export type IdleLockSession = {
   start: (idleMs: number) => number;
   noteActivity: () => number | null;
   setIdleMs: (idleMs: number) => number | null;
+  checkExpired: () => boolean;
   stop: () => void;
   deadline: () => number | null;
   isArmed: () => boolean;
@@ -108,9 +109,25 @@ export function createIdleLockSession(onLock: () => void, clock: IdleLockClock =
       if (!armed) {
         return null;
       }
+      const due = deadline();
+      if (due != null && shouldIdleLock(due, clock.now())) {
+        fireLock();
+        return null;
+      }
       lastActivityAt = clock.now();
       armTimer();
       return deadline();
+    },
+    checkExpired() {
+      if (!armed) {
+        return false;
+      }
+      const due = deadline();
+      if (due != null && shouldIdleLock(due, clock.now())) {
+        fireLock();
+        return true;
+      }
+      return false;
     },
     setIdleMs(nextIdleMs: number) {
       idleMs = nextIdleMs;

@@ -1,21 +1,25 @@
 import { forwardRef } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, hairline, radius, space } from './theme';
 
 type Props = {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'ghost' | 'danger';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   disabled?: boolean;
   busy?: boolean;
+  compact?: boolean;
   testID?: string;
 };
 
 export const Button = forwardRef<View, Props>(function Button(
-  { label, onPress, variant = 'primary', disabled, busy, testID },
+  { label, onPress, variant = 'primary', disabled, busy, compact = false, testID },
   ref,
 ) {
   const inactive = !!disabled || !!busy;
+  const spinnerColor =
+    variant === 'primary' ? colors.onAccent : variant === 'danger' ? colors.danger : colors.accent;
+
   return (
     <Pressable
       ref={ref}
@@ -28,18 +32,23 @@ export const Button = forwardRef<View, Props>(function Button(
       onPress={onPress}
       style={({ pressed }) => [
         styles.base,
+        compact && styles.compact,
         variant === 'primary' && styles.primary,
+        variant === 'secondary' && styles.secondary,
         variant === 'ghost' && styles.ghost,
         variant === 'danger' && styles.danger,
         inactive && styles.disabled,
         pressed && !inactive && styles.pressed,
       ]}
     >
+      {busy ? <ActivityIndicator size="small" color={spinnerColor} style={styles.spinner} /> : null}
       <Text
-        numberOfLines={1}
+        numberOfLines={2}
         style={[
           styles.label,
+          compact && styles.labelCompact,
           variant === 'primary' && styles.primaryLabel,
+          variant === 'secondary' && styles.secondaryLabel,
           variant === 'ghost' && styles.ghostLabel,
           variant === 'danger' && styles.dangerLabel,
         ]}
@@ -53,47 +62,69 @@ export const Button = forwardRef<View, Props>(function Button(
 const styles = StyleSheet.create({
   base: {
     minHeight: 44,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space.lg,
-    paddingVertical: space.sm,
+    paddingVertical: space.sm + 2,
     flexDirection: 'row',
-    flexShrink: 0,
+    gap: 8,
     ...Platform.select({
       ios: { overflow: 'hidden' as const },
       default: {},
     }),
   },
+  compact: {
+    minHeight: 36,
+    borderRadius: radius.sm,
+    paddingHorizontal: space.md,
+    paddingVertical: 6,
+  },
   primary: {
     backgroundColor: colors.accent,
   },
+  secondary: {
+    backgroundColor: colors.surfaceInteractive,
+    borderWidth: hairline,
+    borderColor: colors.borderStrong,
+  },
   ghost: {
-    backgroundColor: 'transparent',
+    backgroundColor: colors.card,
     borderWidth: hairline,
     borderColor: colors.border,
   },
   danger: {
-    backgroundColor: 'transparent',
+    backgroundColor: colors.dangerDim,
     borderWidth: hairline,
     borderColor: colors.danger,
   },
   disabled: {
-    opacity: 0.4,
+    opacity: 0.42,
   },
   pressed: {
     opacity: 0.82,
   },
+  spinner: {
+    marginRight: 2,
+  },
   label: {
     fontFamily: fonts.sansSemi,
     fontSize: 14,
-    letterSpacing: Platform.OS === 'android' ? 0 : 0.4,
+    lineHeight: 18,
+    letterSpacing: Platform.OS === 'android' ? 0 : 0.3,
     includeFontPadding: false,
-    flexShrink: 0,
+    flexShrink: 1,
     textAlign: 'center',
+  },
+  labelCompact: {
+    fontSize: 12,
+    lineHeight: 16,
   },
   primaryLabel: {
     color: colors.onAccent,
+  },
+  secondaryLabel: {
+    color: colors.accent,
   },
   ghostLabel: {
     color: colors.text,

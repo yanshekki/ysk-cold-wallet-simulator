@@ -144,9 +144,40 @@ const state = {
   labSection: '',
   labBusy: false,
   labResult: '',
+  labResultAt: 0,
   labError: false,
   labEditor: null,
+  wasPairing: false,
+  toastTimer: null,
 };
+
+function setStatusContent(el, boldText, trailingText) {
+  if (!el) {
+    return;
+  }
+  el.replaceChildren();
+  const strong = document.createElement('strong');
+  strong.textContent = boldText;
+  el.append(strong);
+  if (trailingText) {
+    el.append(document.createTextNode(` ${trailingText}`));
+  }
+}
+
+function showToast(msg) {
+  const toast = $('toast');
+  if (!toast) {
+    return;
+  }
+  toast.textContent = msg;
+  toast.classList.remove('hidden');
+  if (state.toastTimer) {
+    clearTimeout(state.toastTimer);
+  }
+  state.toastTimer = setTimeout(() => {
+    toast.classList.add('hidden');
+  }, 1600);
+}
 
 function t(key) {
   return (COPY[state.lang] ?? COPY.en)[key] ?? COPY.en[key] ?? key;
@@ -302,17 +333,23 @@ function renderStatus(status) {
   }
   if (status.phase === 'error' && status.error) {
     phase.className = 'status error';
-    phase.innerHTML = `<strong>${t('error')}</strong> ${status.error}`;
+    setStatusContent(phase, t('error'), status.error);
   } else if (!status.nativeOk) {
     phase.className = 'status error';
-    phase.innerHTML = `<strong>${t('error')}</strong> ${t('nativeMissing')}`;
+    setStatusContent(phase, t('error'), t('nativeMissing'));
   } else {
     phase.className = 'status';
-    phase.innerHTML = `<strong>${t(phaseKey)}</strong>`;
+    setStatusContent(phase, t(phaseKey));
   }
   const pairing = $('pairing');
-  pairing.classList.toggle('hidden', !status.pairing);
-  pairing.hidden = !status.pairing;
+  const nowPairing = Boolean(status.pairing);
+  pairing.classList.toggle('hidden', !nowPairing);
+  pairing.hidden = !nowPairing;
+  if (nowPairing && !state.wasPairing) {
+    $('pairing-error')?.classList.add('hidden');
+    requestAnimationFrame(() => $('code')?.focus());
+  }
+  state.wasPairing = nowPairing;
   renderPower();
   renderDevices(status);
   maybeRefreshLab(status);
@@ -470,6 +507,7 @@ async function copyText(text) {
     document.execCommand('copy');
     area.remove();
   }
+  showToast(t('copied'));
 }
 
 function downloadText(name, text) {
@@ -525,7 +563,8 @@ function bindPower() {
       const message = error instanceof Error ? error.message : String(error);
       const phase = $('phase');
       if (phase) {
-        phase.innerHTML = `<strong>${t('error')}</strong> ${message}`;
+        phase.className = 'status error';
+        setStatusContent(phase, t('error'), message);
       }
     });
   };
@@ -575,7 +614,7 @@ function renderLab() {
   status.className = state.labBusy ? 'status busy' : ready ? 'status' : 'status error';
   const waitCopy = state.status?.running ? 'labWaitPhone' : 'labNeedGatt';
   const statusCopy = state.labBusy ? 'labRunning' : ready ? 'labReady' : waitCopy;
-  status.innerHTML = `<strong>${t(statusCopy)}</strong>`;
+  setStatusContent(status, t(statusCopy));
   const brands = $('lab-brands');
   brands.replaceChildren();
   for (const brand of ['ledger', 'onekey', 'trezor']) {
@@ -637,11 +676,22 @@ function renderLab() {
     grid.append(button);
   }
   const result = $('lab-result');
+  const resultWrap = $('lab-result-wrap');
   if (state.labResult) {
+    resultWrap?.classList.remove('hidden');
     result.classList.toggle('hidden', false);
     result.classList.toggle('error', state.labError);
     result.textContent = state.labResult;
+    const metaEl = $('lab-result-meta');
+    if (metaEl && state.labResultAt) {
+      metaEl.textContent = `${state.labError ? t('error') : 'OK'} · ${formatTime(state.labResultAt)}`;
+    }
+    const copyBtn = $('lab-result-copy');
+    if (copyBtn) {
+      copyBtn.textContent = t('copyAll');
+    }
   } else {
+    resultWrap?.classList.add('hidden');
     result.classList.add('hidden');
   }
   renderLabEditor();
@@ -716,6 +766,7 @@ async function runLabAction(actionId, draft) {
     state.labError = true;
   } finally {
     state.labBusy = false;
+    state.labResultAt = Date.now();
     renderLab();
   }
 }
@@ -778,13 +829,25 @@ $('lab-modal').addEventListener('click', (event) => {
     closeLabEditor();
   }
 });
-$('pair').addEventListener('click', () => {
-  void post('/pairing', { code: $('code').value });
-});
+function submitPairingCode() {
+  const errEl = $('pairing-error');
+  errEl?.classList.add('hidden');
+  void post('/pairing', { code: $('code').value }).catch((error) => {
+    if (errEl) {
+      errEl.textContent = error instanceof Error ? error.message : String(error);
+      errEl.classList.remove('hidden');
+    }
+  });
+}
+
+$('pair').addEventListener('click', submitPairingCode);
 $('code').addEventListener('keydown', (event) => {
   if (event.key === 'Enter') {
-    void post('/pairing', { code: $('code').value });
+    submitPairingCode();
   }
+});
+$('lab-result-copy')?.addEventListener('click', () => {
+  void copyText(state.labResult);
 });
 $('lang-select')?.addEventListener('change', (event) => {
   const next = event.target.value;
@@ -904,4 +967,5 @@ setInterval(() => {
 }, 1000);
 
 renderCopy();
+void fetchLabCatalog();
 connect();

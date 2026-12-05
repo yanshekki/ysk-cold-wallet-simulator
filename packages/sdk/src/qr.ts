@@ -58,6 +58,7 @@ export function qrSeedExportRequest(brand?: Brand): SigningRequest {
 
 export async function exportQrAccountWithPolicy(options: {
   seed: Uint8Array;
+  entropy?: Uint8Array;
   profile: QrProfile;
   format?: QrFormatId | QrUrKind;
   confirmation: ConfirmationPort;
@@ -70,7 +71,7 @@ export async function exportQrAccountWithPolicy(options: {
       throw new Error('errors.qrExportRejected');
     }
   }
-  return encodeQrAccount(options.seed, options.profile, format);
+  return encodeQrAccount(options.seed, options.profile, format, options.entropy);
 }
 
 export function ethSignToSigningRequest(request: EthSignRequest): SigningRequest {

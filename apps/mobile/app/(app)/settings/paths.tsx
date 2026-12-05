@@ -1,16 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import type { ChainPathId, ChainPathMap } from '@cws/contracts';
-import { CHAIN_PATH_LABELS, DEFAULT_CHAIN_PATHS, isValidDerivationPath } from '@cws/contracts';
+import {
+  CHAIN_PATH_LABELS,
+  DEFAULT_CHAIN_PATHS,
+  isValidDerivationPath,
+  mergeChainPaths,
+} from '@cws/contracts';
 import { Button } from '@cws/ui';
 import { useT } from '../../../src/i18n';
+import { listSlots, updateSlotMeta } from '../../../src/seeds/vault';
 import { useAppState } from '../../../src/state/AppState';
 import { SettingsScreen } from '../../../src/settings/screen';
 import { settingsStyles as styles } from '../../../src/settings/styles';
 
 export default function PathsSettingsScreen() {
   const t = useT();
-  const { settings, patchSettings } = useAppState();
+  const { seed, selectSeed, settings, patchSettings, showToast } = useAppState();
   const pathsRef = useRef<ChainPathMap>(settings.defaultPaths);
   pathsRef.current = settings.defaultPaths;
 
@@ -20,9 +26,28 @@ export default function PathsSettingsScreen() {
     void patchSettings({ defaultPaths: next });
   };
 
+  const syncPathsToAllSlots = async () => {
+    const merged = mergeChainPaths(pathsRef.current);
+    const slots = await listSlots();
+    for (const slot of slots) {
+      const updated = await updateSlotMeta({ ...slot, paths: merged });
+      if (seed?.id === updated.id) {
+        selectSeed(updated);
+      }
+    }
+    showToast(t('pro.pathsSynced'));
+  };
+
   return (
     <SettingsScreen title={t('settings.pathsPage')}>
       <Text style={styles.meta}>{t('settings.defaultPaths')}</Text>
+      <Button
+        testID="paths-sync-all"
+        label={t('pro.syncPaths')}
+        variant="secondary"
+        compact
+        onPress={() => void syncPathsToAllSlots()}
+      />
       {(Object.keys(DEFAULT_CHAIN_PATHS) as ChainPathId[]).map((id) => (
         <PathField
           key={id}
@@ -61,6 +86,7 @@ function PathField({
           testID={`path-reset-${id}`}
           label={resetLabel}
           variant="ghost"
+          compact
           onPress={() => {
             const next = DEFAULT_CHAIN_PATHS[id];
             setDraft(next);

@@ -11,7 +11,7 @@ struct CWSProxyApp: App {
         .onAppear { session.start() }
     }
     .windowResizability(.automatic)
-    .defaultSize(width: 430, height: 820)
+    .defaultSize(width: 1180, height: 800)
   }
 }
 

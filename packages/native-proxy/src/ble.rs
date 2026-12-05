@@ -223,58 +223,73 @@ impl BleDevice {
       .connect()
       .await
       .map_err(|error| Error::from_reason(error.to_string()))?;
-    peripheral
-      .discover_services()
-      .await
-      .map_err(|error| Error::from_reason(error.to_string()))?;
-    let chars = peripheral.characteristics();
-    let have = if chars.is_empty() {
-      "none".to_string()
-    } else {
-      chars
+    let setup: Result<(Characteristic, mpsc::UnboundedReceiver<Vec<u8>>)> = async {
+      peripheral
+        .discover_services()
+        .await
+        .map_err(|error| Error::from_reason(error.to_string()))?;
+      let chars = peripheral.characteristics();
+      let have = if chars.is_empty() {
+        "none".to_string()
+      } else {
+        chars
+          .iter()
+          .map(|item| format!("{}/{}", item.service_uuid, item.uuid))
+          .collect::<Vec<_>>()
+          .join(",")
+      };
+      let _ = tell_peripheral_id(&peripheral, &id).await;
+      let write_char = chars
         .iter()
-        .map(|item| format!("{}/{}", item.service_uuid, item.uuid))
-        .collect::<Vec<_>>()
-        .join(",")
-    };
-    let _ = tell_peripheral_id(&peripheral, &id).await;
-    let write_char = chars
-      .iter()
-      .find(|item| item.uuid == write)
-      .cloned()
-      .ok_or_else(|| {
-        Error::from_reason(format!(
-          "missing write characteristic want={write_uuid} have={have}"
-        ))
-      })?;
-    let notify_char = chars
-      .iter()
-      .find(|item| item.uuid == notify)
-      .cloned()
-      .ok_or_else(|| {
-        Error::from_reason(format!(
-          "missing notify characteristic want={notify_uuid} have={have}"
-        ))
-      })?;
-    // Subscribe to the broadcast *before* CCCD, on this task. Spawning
-    // notifications() races subscribe() and btleplug drops those packets.
-    let stream = peripheral
-      .notifications()
-      .await
-      .map_err(|error| Error::from_reason(error.to_string()))?;
-    let (tx, rx) = mpsc::unbounded_channel();
-    RT.spawn(async move {
-      let mut stream = stream;
-      while let Some(event) = stream.next().await {
-        if tx.send(event.value).is_err() {
-          break;
+        .find(|item| item.uuid == write)
+        .cloned()
+        .ok_or_else(|| {
+          Error::from_reason(format!(
+            "missing write characteristic want={write_uuid} have={have}"
+          ))
+        })?;
+      let notify_char = chars
+        .iter()
+        .find(|item| item.uuid == notify)
+        .cloned()
+        .ok_or_else(|| {
+          Error::from_reason(format!(
+            "missing notify characteristic want={notify_uuid} have={have}"
+          ))
+        })?;
+      // Subscribe to the broadcast *before* CCCD, on this task. Spawning
+      // notifications() races subscribe() and btleplug drops those packets.
+      let stream = peripheral
+        .notifications()
+        .await
+        .map_err(|error| Error::from_reason(error.to_string()))?;
+      let expected_notify = notify_char.uuid;
+      let (tx, rx) = mpsc::unbounded_channel();
+      RT.spawn(async move {
+        let mut stream = stream;
+        while let Some(event) = stream.next().await {
+          if event.uuid != expected_notify {
+            continue;
+          }
+          if tx.send(event.value).is_err() {
+            break;
+          }
         }
+      });
+      peripheral
+        .subscribe(&notify_char)
+        .await
+        .map_err(|error| Error::from_reason(error.to_string()))?;
+      Ok((write_char, rx))
+    }
+    .await;
+    let (write_char, rx) = match setup {
+      Ok(pair) => pair,
+      Err(err) => {
+        let _ = peripheral.disconnect().await;
+        return Err(err);
       }
-    });
-    peripheral
-      .subscribe(&notify_char)
-      .await
-      .map_err(|error| Error::from_reason(error.to_string()))?;
+    };
     // iOS sometimes drops the first ATT write if it races the CCCD.
     tokio::time::sleep(Duration::from_millis(150)).await;
     if let Some(hub) = HUB.lock().await.as_ref() {

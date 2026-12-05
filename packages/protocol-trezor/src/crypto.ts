@@ -17,7 +17,7 @@ export function derivePrivateKey(
   backup: BackupKind = 'bip39',
 ): Uint8Array {
   const seed =
-    backup === 'slip39'
+    backup !== 'bip39'
       ? entropy
       : mnemonicToSeedSync(mnemonicFromEntropy(entropy), passphrase ?? '');
   const child = HDKey.fromMasterSeed(seed).derive(path);

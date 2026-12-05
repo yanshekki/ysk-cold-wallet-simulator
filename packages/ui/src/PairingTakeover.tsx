@@ -1,17 +1,22 @@
 import { useEffect, useRef } from 'react';
 import { Animated, Modal, StyleSheet, Text, View } from 'react-native';
+import { Button } from './Button';
 import { colors, fonts, hairline, motion, radius, space } from './theme';
 
 type Props = {
   code: string | null;
   kicker?: string;
   hint?: string;
+  cancelLabel?: string;
+  onCancel?: () => void;
 };
 
 export function PairingTakeover({
   code,
   kicker = '/ Pairing',
   hint = 'Enter this code on the host. Pairing waits until the host confirms.',
+  cancelLabel = 'Cancel pairing',
+  onCancel,
 }: Props) {
   const scale = useRef(new Animated.Value(0.92)).current;
   const opacity = useRef(new Animated.Value(0)).current;
@@ -39,12 +44,25 @@ export function PairingTakeover({
   }, [code, opacity, scale]);
 
   return (
-    <Modal visible={!!code} transparent animationType="fade" statusBarTranslucent>
+    <Modal visible={!!code} transparent animationType="fade" onRequestClose={onCancel} statusBarTranslucent>
       <View style={styles.backdrop} accessibilityViewIsModal>
         <Animated.View style={[styles.panel, { opacity, transform: [{ scale }] }]}>
           <Text style={styles.kicker}>{kicker}</Text>
-          <Text style={styles.code}>{code ?? ''}</Text>
+          <View style={styles.codeBox}>
+            <Text style={styles.code}>{code ?? ''}</Text>
+          </View>
           <Text style={styles.hint}>{hint}</Text>
+          {onCancel ? (
+            <View style={styles.actionWrap}>
+              <Button
+                testID="pairing-cancel"
+                label={cancelLabel}
+                variant="danger"
+                compact
+                onPress={onCancel}
+              />
+            </View>
+          ) : null}
         </Animated.View>
       </View>
     </Modal>
@@ -54,7 +72,7 @@ export function PairingTakeover({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.82)',
+    backgroundColor: 'rgba(8, 11, 16, 0.86)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: space.lg,
@@ -62,24 +80,34 @@ const styles = StyleSheet.create({
   panel: {
     alignItems: 'center',
     gap: space.md,
-    borderWidth: hairline,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.lg,
     backgroundColor: colors.bgElevated,
     paddingHorizontal: space.xl,
     paddingVertical: space.lg,
+    maxWidth: 340,
+    width: '100%',
   },
   kicker: {
-    color: colors.muted,
+    color: colors.accent,
     fontFamily: fonts.monoMedium,
     fontSize: 10,
     letterSpacing: 1.6,
     textTransform: 'uppercase',
   },
+  codeBox: {
+    backgroundColor: colors.bg,
+    borderWidth: hairline,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+  },
   code: {
-    color: colors.ok,
+    color: colors.text,
     fontFamily: fonts.monoBold,
-    fontSize: 40,
+    fontSize: 38,
     letterSpacing: 8,
   },
   hint: {
@@ -89,5 +117,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     maxWidth: 280,
     lineHeight: 20,
+  },
+  actionWrap: {
+    marginTop: space.xs,
+    alignSelf: 'stretch',
   },
 });

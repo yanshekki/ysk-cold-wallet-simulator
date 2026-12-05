@@ -14,7 +14,7 @@ const LOG_CAPS = [200, 500, 1000, 2000];
 
 export default function DataSettingsScreen() {
   const t = useT();
-  const { model, settings, patchSettings, selectSeed, showToast, clearLogs } = useAppState();
+  const { model, settings, patchSettings, selectSeed, showToast, clearLogs, clearAllData } = useAppState();
   const [wipe, setWipe] = useState('');
   const os = ledgerOsFor(model?.id ?? 'nano-x');
   const preview = model
@@ -142,6 +142,22 @@ export default function DataSettingsScreen() {
           disabled={wipe !== 'WIPE'}
           onPress={() => void onWipe()}
         />
+        <Button
+          testID="data-clear-all"
+          label={t('settings.clearAll')}
+          variant="danger"
+          onPress={() => {
+            Alert.alert(t('settings.clearAll'), t('settings.clearAllBody'), [
+              { text: t('common.cancel'), style: 'cancel' },
+              {
+                text: t('settings.clearAll'),
+                style: 'destructive',
+                onPress: () => void clearAllData(),
+              },
+            ]);
+          }}
+        />
+        <Text style={styles.meta}>{t('settings.clearAllBody')}</Text>
       </View>
     </SettingsScreen>
   );

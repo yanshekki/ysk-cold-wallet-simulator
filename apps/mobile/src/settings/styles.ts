@@ -19,7 +19,7 @@ export const settingsStyles = StyleSheet.create({
     minHeight: 48,
     borderWidth: hairline,
     borderColor: colors.border,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
     paddingHorizontal: space.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -66,7 +66,7 @@ export const settingsStyles = StyleSheet.create({
   input: {
     borderWidth: hairline,
     borderColor: colors.border,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
     color: colors.text,
     paddingHorizontal: space.md,
     minHeight: 40,
@@ -79,7 +79,7 @@ export const settingsStyles = StyleSheet.create({
   card: {
     borderWidth: hairline,
     borderColor: colors.border,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
     backgroundColor: colors.card,
     padding: space.md,
     gap: space.sm,
@@ -95,15 +95,15 @@ export const settingsStyles = StyleSheet.create({
   chip: {
     borderWidth: hairline,
     borderColor: colors.border,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
     paddingHorizontal: space.md,
     minHeight: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
   chipOn: {
-    borderColor: colors.ok,
-    backgroundColor: colors.bgElevated,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.accentDim,
   },
   chipLabel: {
     color: colors.muted,
@@ -111,6 +111,6 @@ export const settingsStyles = StyleSheet.create({
     fontSize: 12,
   },
   chipLabelOn: {
-    color: colors.ok,
+    color: colors.accent,
   },
 });

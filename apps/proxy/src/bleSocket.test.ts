@@ -51,7 +51,7 @@ describe('ble socket client', () => {
     socketPath = path.join(os.tmpdir(), `cws-ble-test-${process.pid}-${Date.now()}.sock`);
     const seen: BleFrame[] = [];
     server = net.createServer((socket) => {
-      let leftover = Buffer.alloc(0);
+      let leftover: Buffer<ArrayBufferLike> = Buffer.alloc(0);
       socket.on('data', (chunk) => {
         leftover = Buffer.concat([leftover, chunk]);
         const taken = takeBleFrames(leftover);

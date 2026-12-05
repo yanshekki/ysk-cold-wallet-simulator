@@ -8,13 +8,11 @@ export interface ScanResult {
   id: string
   name: string
   services: Array<string>
-  /** dBm, or null when the adapter did not report RSSI. */
-  rssi: number | null
+  rssi?: number
 }
 export declare function scanBle(serviceUuids: Array<string>, timeoutMs: number): Promise<Array<ScanResult>>
-export declare function connectBle(id: string, writeUuid: string, notifyUuid: string): Promise<BleDevice>
-/** Write this host's peripheral id to the phone, then disconnect. Requires a rebuilt native binary. */
 export declare function identifyBle(id: string): Promise<void>
+export declare function connectBle(id: string, writeUuid: string, notifyUuid: string): Promise<BleDevice>
 export declare class VirtualHid {
   constructor(vendorId: number, productId: number, name: string, reportDescriptor: Buffer)
   write(report: Buffer): void

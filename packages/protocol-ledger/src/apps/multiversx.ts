@@ -46,7 +46,7 @@ export async function handleMultiversXApdu(apdu: Apdu, ctx: FamilyContext, _sess
     const account = ((apdu.data[0]! << 24) | (apdu.data[1]! << 16) | (apdu.data[2]! << 8) | apdu.data[3]!) >>> 0;
     const index = ((apdu.data[4]! << 24) | (apdu.data[5]! << 16) | (apdu.data[6]! << 8) | apdu.data[7]!) >>> 0;
     const path = `m/44'/508'/${account}'/0'/${index}'`;
-    if (apdu.p1 !== 0x00) {
+    if (apdu.p1 !== 0x00 || ctx.confirmSilentPublic) {
       const ok = await ctx.confirmation.confirm({
         brand: 'ledger',
         kind: 'address',

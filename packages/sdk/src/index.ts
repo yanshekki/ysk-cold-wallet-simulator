@@ -14,10 +14,90 @@ export {
   type WordCount,
 } from './entropy';
 
-export { combineSlip39, generateSlip39, isSlip39Mnemonic, type Slip39Backup, type Slip39Scheme } from './slip39';
+export {
+  analyzeSlip39Recovery,
+  combineSlip39,
+  decodeSlip39ShareHeader,
+  generateSlip39,
+  isSlip39Mnemonic,
+  type Slip39Backup,
+  type Slip39GroupProgress,
+  type Slip39RecoveryMatrix,
+  type Slip39Scheme,
+  type Slip39ShareHeader,
+} from './slip39';
 export { SLIP39_WORDLIST, isSlip39Word, type Slip39Word } from './slip39Wordlist';
 
-export { passphraseBytes, seedFingerprint, toBip32Seed, wipeBytes } from './seed';
+export {
+  entropyToBip32SeedZeroized,
+  masterFingerprintHex,
+  passphraseBytes,
+  seedFingerprint,
+  toBip32Seed,
+  wipeBytes,
+} from './seed';
+
+export {
+  BIP39_WORDLISTS,
+  BIP39_WORDLIST_IDS,
+  computeBip39ChecksumCandidates,
+  detectBip39Wordlist,
+  encodePunchPlateIndices,
+  expandFourLetterToken,
+  getBip39Wordlist,
+  mnemonicFromEntropyLocalized,
+  normalizeUnicodeMnemonicTokens,
+  parseLocalizedBip39Mnemonic,
+  parsePunchPlateIndices,
+  type Bip39WordlistId,
+  type Bip39WordlistMeta,
+} from './wordlists';
+
+export {
+  HmacDrbgSha512,
+  MultiSourceEntropySession,
+  assessManualEntropyQuality,
+  computeEntropyCommitment,
+  runEntropyHealthChecks,
+  verifyEntropyCommitment,
+  type EntropyFinalizeResult,
+  type EntropyHealthReport,
+  type EntropySourceId,
+  type ManualQualityAssessment,
+} from './entropyEngine';
+
+export {
+  deriveBip85Bip39,
+  deriveBip85Hex,
+  deriveBip85RawEntropy,
+  type Bip85Bip39Result,
+} from './bip85';
+
+export {
+  DEV_TEST_VECTORS,
+  decodeCompactSeedQr,
+  decodeSeedQr,
+  encodeSeedQr,
+  inspectExtendedPrivateKey,
+  parseProtocolRawInput,
+  type DevTestVector,
+  type ParsedProtocolSecret,
+  type XprvInspection,
+} from './proFormats';
+
+export {
+  base64ToBytes,
+  bytesToBase64,
+  deriveVaultPinKey,
+  exportEncryptedVaultBundle,
+  importEncryptedVaultBundle,
+  isSealedEnvelope,
+  openSlotSecret,
+  sealSlotSecret,
+  type EncryptedVaultBundle,
+  type PortableVaultEntry,
+  type VaultSecretPurpose,
+} from './vaultCrypto';
 
 export {
   inspectAddresses,
@@ -33,8 +113,11 @@ export { mixExtraEntropy } from './mixEntropy';
 export {
   bytesToEntropyHex,
   entropyBitsForWordCount,
+  minCoinFlips,
+  minCustomEntropyEvents,
   minDiceRolls,
   minHexChars,
+  normalizeCardDraws,
   parseCustomEntropy,
   type CustomEntropyKind,
 } from './customEntropy';

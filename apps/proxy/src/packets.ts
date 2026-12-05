@@ -1,19 +1,25 @@
 export class PacketQueue {
-  private readonly waiters: Array<(packet: Uint8Array) => void> = [];
+  private readonly waiters: Array<{
+    resolve: (packet: Uint8Array) => void;
+    abort: () => void;
+  }> = [];
   private readonly queued: Uint8Array[] = [];
 
   push(packet: Uint8Array): void {
     const waiter = this.waiters.shift();
     if (waiter) {
-      waiter(packet);
+      waiter.resolve(packet);
     } else {
       this.queued.push(packet);
     }
   }
 
   reset(): void {
-    this.waiters.length = 0;
+    const pending = this.waiters.splice(0, this.waiters.length);
     this.queued.length = 0;
+    for (const waiter of pending) {
+      waiter.abort();
+    }
   }
 
   next(timeout: number): Promise<Uint8Array> {
@@ -23,17 +29,23 @@ export class PacketQueue {
     }
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
-        const index = this.waiters.indexOf(onPacket);
+        const index = this.waiters.indexOf(entry);
         if (index >= 0) {
           this.waiters.splice(index, 1);
         }
         reject(new Error('BLE timeout waiting for notify'));
       }, Math.max(1, timeout));
-      const onPacket = (packet: Uint8Array) => {
-        clearTimeout(timer);
-        resolve(packet);
+      const entry = {
+        resolve: (packet: Uint8Array) => {
+          clearTimeout(timer);
+          resolve(packet);
+        },
+        abort: () => {
+          clearTimeout(timer);
+          reject(new Error('BLE packet queue reset'));
+        },
       };
-      this.waiters.push(onPacket);
+      this.waiters.push(entry);
     });
   }
 }

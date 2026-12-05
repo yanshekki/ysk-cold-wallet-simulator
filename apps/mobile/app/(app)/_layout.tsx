@@ -1,4 +1,4 @@
-import { Redirect, Tabs } from 'expo-router';
+import { Redirect, Tabs, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -22,6 +22,7 @@ import { useAppState } from '../../src/state/AppState';
 export default function AppShell() {
   const t = useT();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const {
     unlockedUntil,
     advertising,
@@ -31,6 +32,9 @@ export default function AppShell() {
     seed,
     currentApp,
     pairingCode,
+    sessionPassphraseApplied,
+    faultCode,
+    cancelPairing,
     toast,
     lock,
   } = useAppState();
@@ -41,6 +45,12 @@ export default function AppShell() {
     return () => clearInterval(id);
   }, []);
 
+  useEffect(() => {
+    if (unlockedUntil != null && unlockedUntil <= now) {
+      lock();
+    }
+  }, [lock, now, unlockedUntil]);
+
   if (!unlockedUntil || unlockedUntil <= now) {
     return <Redirect href="/unlock" />;
   }
@@ -50,7 +60,11 @@ export default function AppShell() {
       <View style={{ paddingTop: insets.top, backgroundColor: colors.bgElevated }}>
         <Hud
           sessionLabel={formatSessionRemaining(unlockedUntil, now)}
-          seedLabel={seed?.label ? seed.label.slice(0, 12) : undefined}
+          seedLabel={seed?.label ? seed.label.slice(0, 14) : undefined}
+          seedXfp={seed?.xfp}
+          passphraseActive={sessionPassphraseApplied}
+          faultActive={faultCode !== null}
+          onPressSeed={() => router.push('/(app)/vault')}
           radio={radioMode(advertising, connected)}
           host={connected ? connectedLabel : undefined}
           appChip={
@@ -61,6 +75,7 @@ export default function AppShell() {
           onLock={lock}
           lockLabel={t('hud.lock')}
           noHostLabel={t('hud.noHost')}
+          noSeedLabel={t('settings.none')}
         />
       </View>
       <Tabs
@@ -72,7 +87,7 @@ export default function AppShell() {
             styles.tabBar,
             { paddingBottom: Math.max(insets.bottom, 6), height: 48 + Math.max(insets.bottom, 6) },
           ],
-          tabBarActiveTintColor: colors.ok,
+          tabBarActiveTintColor: colors.accent,
           tabBarInactiveTintColor: colors.muted,
           tabBarLabelStyle: styles.tabLabel,
           tabBarIcon: ({ focused, color }) => {
@@ -96,6 +111,8 @@ export default function AppShell() {
         code={pairingCode}
         kicker={t('pairing.kicker')}
         hint={t('pairing.hint')}
+        cancelLabel={t('pro.cancelPairing')}
+        onCancel={cancelPairing}
       />
       <HostedSigningModal />
       <Toast message={toast} />

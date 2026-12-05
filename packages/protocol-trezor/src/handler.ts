@@ -34,6 +34,7 @@ import {
   icarusRootFor,
   p2wpkhScriptCode,
   publicKeyCompressed,
+  clearSeedCache,
   replaceSeedCache,
   seedFor,
   signEd25519,
@@ -331,6 +332,7 @@ export class TrezorThpProtocolHandler implements ProtocolHandler {
   private nextSessionId = 1;
   private readonly sessions = new Map<number, string>();
   private readonly onTrace?: (note: string) => void;
+  private faultCode: number | null = null;
   private readonly seedCache: SeedCache = {};
 
   constructor(options: TrezorHandlerOptions) {
@@ -364,6 +366,17 @@ export class TrezorThpProtocolHandler implements ProtocolHandler {
 
   replaceSeed(seed: Uint8Array, icarusRoot?: Uint8Array): void {
     replaceSeedCache(this.seedCache, seed, icarusRoot);
+  }
+
+  wipe(): void {
+    clearSeedCache(this.seedCache);
+    this.credAuthKey.fill(0);
+    this.codeEntrySecret.fill(0);
+    this.resetLink();
+  }
+
+  setFaultCode(sw: number | null): void {
+    this.faultCode = sw;
   }
 
   resetLink(): void {
@@ -531,6 +544,19 @@ export class TrezorThpProtocolHandler implements ProtocolHandler {
         return this.handleEnd(sessionId);
       case MessageType.ThpCreateNewSession:
         return this.handleCreateSession(sessionId, payload);
+      default:
+        break;
+    }
+    if (this.faultCode !== null && type !== MessageType.Initialize && type !== MessageType.Cancel) {
+      const reason =
+        this.faultCode === 0x5515
+          ? 'Device locked'
+          : this.faultCode === 0x6985
+            ? 'Action cancelled'
+            : `Simulated fault 0x${this.faultCode.toString(16)}`;
+      return encodeL4(sessionId, MessageType.Failure, encodeFailure(FailureType.ActionCancelled, reason));
+    }
+    switch (type) {
       case MessageType.Initialize:
       case MessageType.GetFeatures:
         this.pending = undefined;

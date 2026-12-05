@@ -1,3 +1,5 @@
+import { redactSecrets } from './status';
+
 export type LogFn = (line: string) => void;
 
 let stderrHooked = false;
@@ -9,7 +11,7 @@ export function createLog(): LogFn {
   }
   return (line: string) => {
     try {
-      process.stderr.write(`cws-proxy: ${line}\n`);
+      process.stderr.write(`cws-proxy: ${redactSecrets(line)}\n`);
     } catch {
       // CWS Proxy pipes stderr; a full or closed pipe must not kill logging.
     }

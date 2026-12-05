@@ -35,6 +35,7 @@ export type AppSettings = {
   blePeripheralId: string;
   faceIdEnabled: boolean;
   signReauth: boolean;
+  lockOnBackground: boolean;
   autoLockMinutes: number;
   holdDurationSeconds: number;
   catalogUpdatedAt: number | null;
@@ -51,6 +52,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   blePeripheralId: '',
   faceIdEnabled: true,
   signReauth: true,
+  lockOnBackground: false,
   autoLockMinutes: 15,
   holdDurationSeconds: HOLD_CONFIRM_DEFAULT_SECONDS,
   catalogUpdatedAt: null,

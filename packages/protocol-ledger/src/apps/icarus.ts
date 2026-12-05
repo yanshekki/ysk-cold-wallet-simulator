@@ -133,7 +133,7 @@ export function deriveIcarus(
   backup: BackupKind = 'bip39',
   root?: Uint8Array,
 ): IcarusNode {
-  if (backup === 'slip39') {
+  if (backup !== 'bip39') {
     throw new Error('Cardano Icarus needs BIP39');
   }
   if (root && root.length >= 96) {

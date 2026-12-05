@@ -46,8 +46,10 @@ describe('SLIP-39', () => {
     expect(hex(secret)).toBe('b43ceb7e57a0ea8766221624d01b0864');
   });
 
-  it('uses the master secret as BIP32 seed without BIP39 stretching', () => {
+  it('uses the master secret as BIP32 seed without BIP39 stretching (defensive copy)', () => {
     const secret = new Uint8Array(16).map((_, i) => i + 1);
-    expect(toBip32Seed(secret, 'slip39')).toBe(secret);
+    const seed = toBip32Seed(secret, 'slip39');
+    expect(seed).toStrictEqual(secret);
+    expect(seed).not.toBe(secret);
   });
 });

@@ -30,31 +30,12 @@ export default function DisclaimerScreen() {
     APP_LANGUAGES.find((item) => item.id === settings.language)?.label ?? settings.language;
   const done = Number(agreedDisclaimer) + Number(agreedPrivacy);
   const canContinue = done === 2 && !busy;
-  const agreed = tab === 'disclaimer' ? agreedDisclaimer : agreedPrivacy;
-  const agreeLabel = tab === 'disclaimer' ? t('disclaimer.agree') : t('privacy.agree');
-  const agreeTestID = tab === 'disclaimer' ? 'disclaimer-agree' : 'privacy-agree';
   const status =
     done === 2
       ? t('legal.bothDone')
       : done === 1
         ? `${t('legal.needBoth')} ${t('legal.progress', { done, total: 2 })}`
         : t('legal.needBoth');
-
-  const onToggleAgree = () => {
-    if (tab === 'disclaimer') {
-      const next = !agreedDisclaimer;
-      setAgreedDisclaimer(next);
-      if (next && !agreedPrivacy) {
-        setTab('privacy');
-      }
-      return;
-    }
-    const next = !agreedPrivacy;
-    setAgreedPrivacy(next);
-    if (next && !agreedDisclaimer) {
-      setTab('disclaimer');
-    }
-  };
 
   const onContinue = async () => {
     if (!agreedDisclaimer || !agreedPrivacy || busy) {
@@ -77,17 +58,39 @@ export default function DisclaimerScreen() {
         <View style={styles.footer}>
           <Text style={[styles.status, done === 2 && styles.statusDone]}>{status}</Text>
           <Pressable
-            testID={agreeTestID}
+            testID="disclaimer-agree"
             accessibilityRole="checkbox"
-            accessibilityState={{ checked: agreed }}
-            accessibilityLabel={agreeLabel}
-            onPress={onToggleAgree}
+            accessibilityState={{ checked: agreedDisclaimer }}
+            accessibilityLabel={t('disclaimer.agree')}
+            onPress={() => {
+              const next = !agreedDisclaimer;
+              setAgreedDisclaimer(next);
+              if (next && !agreedPrivacy) {
+                setTab('privacy');
+              }
+            }}
             style={styles.checkRow}
           >
-            <View style={[styles.box, agreed && styles.boxOn]}>
-              {agreed ? <Text style={styles.tick}>✓</Text> : null}
+            <View style={[styles.box, agreedDisclaimer && styles.boxOn]}>
+              {agreedDisclaimer ? <Text style={styles.tick}>✓</Text> : null}
             </View>
-            <Text style={styles.agree}>{agreeLabel}</Text>
+            <Text style={styles.agree}>{t('disclaimer.agree')}</Text>
+          </Pressable>
+          <Pressable
+            testID="privacy-agree"
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: agreedPrivacy }}
+            accessibilityLabel={t('privacy.agree')}
+            onPress={() => {
+              const next = !agreedPrivacy;
+              setAgreedPrivacy(next);
+            }}
+            style={styles.checkRow}
+          >
+            <View style={[styles.box, agreedPrivacy && styles.boxOn]}>
+              {agreedPrivacy ? <Text style={styles.tick}>✓</Text> : null}
+            </View>
+            <Text style={styles.agree}>{t('privacy.agree')}</Text>
           </Pressable>
           <Button
             testID="disclaimer-continue"

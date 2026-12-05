@@ -527,7 +527,7 @@ export async function runProxy(
     }
   } finally {
     holder.ble.detach();
-    holder.adapter?.close();
+    (holder.adapter as AdapterHandle | undefined)?.close();
     holder.adapter = undefined;
     if (!persistHid) {
       holder.hid?.close();

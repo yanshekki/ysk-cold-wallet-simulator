@@ -12,6 +12,8 @@ export function secureStoreKey(...parts: string[]): string {
 
 export const SLOTS_KEY = secureStoreKey('cws', 'slots');
 export const LEGACY_SLOTS_KEY = 'cws:slots';
+export const KEK_KEY = secureStoreKey('cws', 'vault', 'kek', 'v2');
+export const PIN_META_KEY = secureStoreKey('cws', 'vault', 'pin', 'v1');
 
 export function entropyKey(id: string): string {
   return secureStoreKey('cws', 'entropy', id);

@@ -54,7 +54,8 @@ export function redactSecrets(line: string): string {
   if (mnemonicLike) {
     return '[redacted]';
   }
-  return line.replace(/\b[0-9a-f]{64,}\b/gi, '[redacted]');
+  const inlineMnemonic = /(?:\b[a-z]{3,8}\b\s+){11,}\b[a-z]{3,8}\b/gi;
+  return line.replace(inlineMnemonic, '[redacted]').replace(/\b[0-9a-f]{64,}\b/gi, '[redacted]');
 }
 
 function radioFor(state: Omit<ProxyStatus, 'radio' | 'logs'>): RadioMode {

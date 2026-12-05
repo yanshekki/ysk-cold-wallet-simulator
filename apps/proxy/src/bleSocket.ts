@@ -47,9 +47,12 @@ export function encodeBleFrame(frame: BleFrame): Buffer {
   return Buffer.concat([header, body]);
 }
 
-export function takeBleFrames(buffer: Buffer): { frames: BleFrame[]; rest: Buffer } {
+export function takeBleFrames(buffer: Buffer<ArrayBufferLike>): {
+  frames: BleFrame[];
+  rest: Buffer<ArrayBufferLike>;
+} {
   const frames: BleFrame[] = [];
-  let rest = buffer;
+  let rest: Buffer<ArrayBufferLike> = buffer;
   while (rest.length >= 4) {
     const size = rest.readUInt32BE(0);
     if (size > BLE_FRAME_MAX) {
@@ -67,7 +70,7 @@ export function takeBleFrames(buffer: Buffer): { frames: BleFrame[]; rest: Buffe
 
 export class BleSocketClient {
   onDead: (() => void) | undefined;
-  private leftover = Buffer.alloc(0);
+  private leftover: Buffer<ArrayBufferLike> = Buffer.alloc(0);
   private closed = false;
   private linked = false;
   private writeUuid = '';

@@ -40,7 +40,7 @@ export async function handleNeoApdu(apdu: Apdu, ctx: FamilyContext, _session: Ne
       );
     }
     const path = pathToString(components);
-    if (apdu.p1 !== 0x00) {
+    if (apdu.p1 !== 0x00 || ctx.confirmSilentPublic) {
       const ok = await ctx.confirmation.confirm({
         brand: 'ledger',
         kind: 'address',

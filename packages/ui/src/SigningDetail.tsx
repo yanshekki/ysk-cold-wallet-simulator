@@ -10,7 +10,7 @@ import {
 } from '@cws/contracts';
 import { formatHex } from './logFormat';
 import { layoutSigningDetail, type RawHexRow } from './signingLayout';
-import { colors, fonts, hairline, space } from './theme';
+import { colors, fonts, hairline, radius, space } from './theme';
 
 export type SigningCopy = {
   decodeFailed?: string;
@@ -45,6 +45,8 @@ export type SigningCopy = {
   copyRaw?: string;
   copiedRaw?: string;
   rawBytes?: string;
+  modeSummary?: string;
+  modeHardware?: string;
   fieldLabels?: Record<string, string>;
 };
 
@@ -168,10 +170,14 @@ export function SigningDetailView({ request, copy, onCopyHex }: Props) {
     <View style={styles.box}>
       {purpose ? <Text style={styles.purpose}>{purpose}</Text> : null}
       <Text style={styles.headline}>{detail.headline}</Text>
-      {detail.warning ? <Text style={styles.warning}>{detail.warning}</Text> : null}
+      {detail.warning ? (
+        <View style={styles.warningBox}>
+          <Text style={styles.warning}>{detail.warning}</Text>
+        </View>
+      ) : null}
       {detail.note ? <Text style={styles.note}>{detail.note}</Text> : null}
       {laid.summary.map((field) => (
-        <View key={`${field.label}:${field.value.slice(0, 24)}`} style={styles.row}>
+        <View key={`${field.label}:${field.value.slice(0, 24)}`} style={styles.fieldCard}>
           <Text style={styles.label}>{field.label}</Text>
           <Text style={field.mono ? styles.mono : styles.value} selectable={selectable}>
             {field.value}
@@ -232,7 +238,7 @@ function HexBlock({
     row.collapsed && !open ? row.preview : row.bytes == null ? row.value : formatHex(row.value);
   const showBar = row.bytes != null || row.collapsed || Boolean(onCopy);
   return (
-    <View style={styles.row}>
+    <View style={styles.fieldCard}>
       <Text style={styles.label}>{row.label}</Text>
       <Text style={styles.hex} selectable={selectable}>
         {text}
@@ -287,7 +293,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   purpose: {
-    color: colors.ok,
+    color: colors.accent,
     fontFamily: fonts.monoMedium,
     fontSize: 11,
     letterSpacing: 0.8,
@@ -299,10 +305,18 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 22,
   },
+  warningBox: {
+    backgroundColor: colors.warnDim,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.warn,
+    borderRadius: radius.sm,
+    paddingHorizontal: space.sm + 2,
+    paddingVertical: space.sm,
+  },
   warning: {
-    color: colors.accent,
-    fontFamily: fonts.sans,
-    fontSize: 13,
+    color: colors.warn,
+    fontFamily: fonts.sansMedium,
+    fontSize: 12,
     lineHeight: 18,
   },
   note: {
@@ -311,14 +325,19 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
   },
-  row: {
+  fieldCard: {
+    backgroundColor: colors.bg,
+    borderWidth: hairline,
+    borderColor: colors.border,
+    borderRadius: radius.sm,
+    padding: space.sm,
     gap: 4,
   },
   label: {
     color: colors.muted,
     fontFamily: fonts.monoMedium,
     fontSize: 10,
-    letterSpacing: 1.4,
+    letterSpacing: 1.3,
     textTransform: 'uppercase',
   },
   value: {
@@ -334,7 +353,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   hex: {
-    color: colors.ok,
+    color: colors.accent,
     fontFamily: fonts.mono,
     fontSize: 12,
     lineHeight: 18,
@@ -350,6 +369,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.sm,
+    marginTop: 2,
   },
   hexActions: {
     flexDirection: 'row',
@@ -363,7 +383,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   hexAction: {
-    color: colors.ok,
+    color: colors.accent,
     fontFamily: fonts.monoMedium,
     fontSize: 11,
     letterSpacing: 0.4,

@@ -17,23 +17,25 @@ export function Toast({ message }: { message: string | null }) {
 const styles = StyleSheet.create({
   wrap: {
     position: 'absolute',
-    left: 0,
-    right: 0,
+    left: space.lg,
+    right: space.lg,
     bottom: 96,
     alignItems: 'center',
+    zIndex: 999,
   },
   pill: {
     backgroundColor: colors.bgElevated,
-    borderColor: colors.ok,
+    borderColor: colors.borderStrong,
     borderWidth: hairline,
-    borderRadius: radius.sm,
+    borderRadius: radius.pill,
     paddingHorizontal: space.lg,
-    paddingVertical: space.sm,
+    paddingVertical: space.sm + 2,
   },
   text: {
-    color: colors.ok,
+    color: colors.text,
     fontFamily: fonts.monoMedium,
     fontSize: 12,
-    letterSpacing: 0.6,
+    letterSpacing: 0.4,
+    textAlign: 'center',
   },
 });

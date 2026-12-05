@@ -22,9 +22,12 @@ export function encodeHidFrame(frame: HidFrame): Buffer {
   return Buffer.concat([header, body]);
 }
 
-export function takeHidFrames(buffer: Buffer): { frames: HidFrame[]; rest: Buffer } {
+export function takeHidFrames(buffer: Buffer<ArrayBufferLike>): {
+  frames: HidFrame[];
+  rest: Buffer<ArrayBufferLike>;
+} {
   const frames: HidFrame[] = [];
-  let rest = buffer;
+  let rest: Buffer<ArrayBufferLike> = buffer;
   while (rest.length >= 4) {
     const size = rest.readUInt32BE(0);
     if (size > HID_FRAME_MAX) {
@@ -112,7 +115,7 @@ function connectHidSocket(
     const socket = net.createConnection(socketPath);
     const listeners: Array<(report: Uint8Array) => void> = [];
     const pending: Uint8Array[] = [];
-    let leftover = Buffer.alloc(0);
+    let leftover: Buffer<ArrayBufferLike> = Buffer.alloc(0);
     let opened = false;
     let closed = false;
     let switchWait:

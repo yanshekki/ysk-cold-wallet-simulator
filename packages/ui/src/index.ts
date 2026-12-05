@@ -1,6 +1,19 @@
-export { colors, radius, space, fonts, typography, hairline, motion, BRAND_LABEL, brandColor } from './theme';
+export {
+  colors,
+  hardwarePalette,
+  radius,
+  space,
+  fonts,
+  typography,
+  hairline,
+  motion,
+  BRAND_LABEL,
+  brandColor,
+} from './theme';
 export { Screen } from './Screen';
 export { Button } from './Button';
+export { SegmentedControl, type SegmentOption } from './SegmentedControl';
+export { HardwareDisplay, resolveHardwareScreenKind, type ScreenKind } from './HardwareDisplay';
 export { SeedCard } from './SeedCard';
 export { AddressInspector } from './AddressInspector';
 export { SigningModal } from './SigningModal';

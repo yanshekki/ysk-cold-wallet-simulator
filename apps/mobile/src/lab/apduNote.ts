@@ -5,6 +5,7 @@ const SW_NAMES: Record<string, string> = {
   '9000': 'OK',
   '6700': 'WRONG_LENGTH',
   '6985': 'DENY',
+  '5515': 'LOCKED_DEVICE',
   '6a86': 'WRONG_P1P2',
   '6d00': 'INS_NOT_SUPPORTED',
   '6e00': 'CLA_NOT_SUPPORTED',
@@ -74,6 +75,8 @@ export function describeBlePayload(hex: string, direction: 'in' | 'out'): { note
       let note = `APDU CLA ${hexByte(cla)} INS ${hexByte(ins)} P1 ${hexByte(bytes[7] ?? 0)} P2 ${hexByte(bytes[8] ?? 0)}`;
       if (cla === 0xe0 && ins === 0xde) {
         note += ` LIST_APPS count=${ledgerCatalog().length}`;
+      } else if (cla === 0xe0 && ins === 0x0a) {
+        note += ' ECDH';
       }
       return { note, channel: 'apdu' };
     }
@@ -93,7 +96,13 @@ export function describeBlePayload(hex: string, direction: 'in' | 'out'): { note
 
 export function redactLogHex(hex: string, note?: string): string {
   const label = (note ?? '').toLowerCase();
-  if (label.includes('session create') || label.includes('thpcreatenewsession') || label.includes('create new session')) {
+  if (
+    label.includes('session create') ||
+    label.includes('thpcreatenewsession') ||
+    label.includes('create new session') ||
+    label.includes('ecdh') ||
+    label.includes('shared secret')
+  ) {
     return '';
   }
   return hex;

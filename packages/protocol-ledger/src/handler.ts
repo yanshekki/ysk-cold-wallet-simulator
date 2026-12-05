@@ -94,7 +94,7 @@ import { handleSolarApdu } from './apps/solar';
 import { handleLtoApdu } from './apps/lto';
 import { handleFactomApdu } from './apps/factom';
 import type { FamilySession } from './apps/generic';
-import { replaceSeedCache, wrapSeedPort, type SeedCache } from './crypto';
+import { clearSeedCache, replaceSeedCache, wrapSeedPort, type SeedCache } from './crypto';
 
 export type LedgerHandlerOptions = {
   model: DeviceModel;
@@ -131,6 +131,7 @@ export class LedgerProtocolHandler implements ProtocolHandler {
   private mtu: number;
   private app: LedgerApp = 'dashboard';
   private managerAllowed = false;
+  private faultSw: number | null = null;
   private readonly seedCache: SeedCache = {};
 
   constructor(options: LedgerHandlerOptions) {
@@ -159,6 +160,15 @@ export class LedgerProtocolHandler implements ProtocolHandler {
 
   replaceSeed(seed: Uint8Array, icarusRoot?: Uint8Array): void {
     replaceSeedCache(this.seedCache, seed, icarusRoot);
+  }
+
+  wipe(): void {
+    clearSeedCache(this.seedCache);
+    this.resetLink();
+  }
+
+  setFaultCode(sw: number | null): void {
+    this.faultSw = sw;
   }
 
   resetLink(): void {
@@ -276,6 +286,9 @@ export class LedgerProtocolHandler implements ProtocolHandler {
       apdu = parseApdu(payload);
     } catch {
       return encodeResponse(new Uint8Array(), SW_INS_NOT_SUPPORTED);
+    }
+    if (this.faultSw !== null) {
+      return encodeResponse(new Uint8Array(), this.faultSw & 0xffff);
     }
 
     if (apdu.cla === 0xb0 && apdu.ins === 0x01) {

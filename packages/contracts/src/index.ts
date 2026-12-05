@@ -17,9 +17,21 @@ export interface DeviceModel {
   usb: UsbHidIdentity;
 }
 
-export type BackupKind = 'bip39' | 'slip39';
+export type BackupKind = 'bip39' | 'slip39' | 'raw-seed';
 
-export type WordCount = 12 | 15 | 18 | 21 | 24 | 20 | 33;
+export type Bip39Language =
+  | 'en'
+  | 'zh-TW'
+  | 'zh-CN'
+  | 'ja'
+  | 'ko'
+  | 'es'
+  | 'fr'
+  | 'it'
+  | 'pt'
+  | 'cs';
+
+export type WordCount = 12 | 15 | 18 | 21 | 24 | 20 | 33 | 64;
 
 export interface SeedSlot {
   id: string;
@@ -28,7 +40,10 @@ export interface SeedSlot {
   modelId: string;
   backup?: BackupKind;
   wordCount: WordCount;
-  shares?: { threshold: number; count: number };
+  wordlist?: Bip39Language;
+  xfp?: string;
+  vaultEnvelope?: number;
+  shares?: { threshold: number; count: number; groupThreshold?: number; groups?: Array<[number, number]>; extendable?: boolean };
   createdAt: number;
   color?: string;
   paths?: ChainPathMap;
@@ -36,6 +51,7 @@ export interface SeedSlot {
   nearPublicKey?: string;
   nearCreatedAt?: number;
   nearPath?: string;
+  unsafeTestVector?: boolean;
   // seed itself is never in this object — only in SecureStore
 }
 
@@ -97,6 +113,8 @@ export interface ProtocolHandler {
   setApp?(app: LedgerApp): void;
   getApp?(): LedgerApp;
   resetLink?(): void;
+  wipe?(): void;
+  setFaultCode?(sw: number | null): void;
 }
 
 export interface ConfirmationPort {

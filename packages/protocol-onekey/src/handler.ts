@@ -26,6 +26,7 @@ import {
   ed25519PublicKey,
   icarusRootFor,
   publicKeyCompressed,
+  clearSeedCache,
   replaceSeedCache,
   seedFor,
   signEd25519,
@@ -127,6 +128,7 @@ export type OneKeyHandlerOptions = {
   entropy: Uint8Array;
   backup?: BackupKind;
   mtu?: number;
+  confirmSilentPublic?: boolean;
 };
 
 type EncodedMessage = {
@@ -352,6 +354,8 @@ export class OneKeyV1ProtocolHandler implements ProtocolHandler {
   private readonly serial: string;
   private pending: PendingAction | undefined;
   private v2TxSeq = 1;
+  private readonly confirmSilentPublic: boolean;
+  private faultCode: number | null = null;
   private readonly seedCache: SeedCache = {};
 
   constructor(options: OneKeyHandlerOptions) {
@@ -360,6 +364,7 @@ export class OneKeyV1ProtocolHandler implements ProtocolHandler {
     this.slotId = options.slotId;
     this.entropy = options.entropy;
     this.backup = options.backup ?? 'bip39';
+    this.confirmSilentPublic = options.confirmSilentPublic === true;
     this.models = [options.model.id];
     this.sessionId = keccak_256(encodeUtf8(`cws:${options.slotId}:${options.model.id}`));
     const prefix = SERIAL_PREFIX[options.model.id] ?? 'cl';
@@ -380,6 +385,15 @@ export class OneKeyV1ProtocolHandler implements ProtocolHandler {
 
   replaceSeed(seed: Uint8Array, icarusRoot?: Uint8Array): void {
     replaceSeedCache(this.seedCache, seed, icarusRoot);
+  }
+
+  wipe(): void {
+    clearSeedCache(this.seedCache);
+    this.resetLink();
+  }
+
+  setFaultCode(sw: number | null): void {
+    this.faultCode = sw;
   }
 
   resetLink(): void {
@@ -466,6 +480,15 @@ export class OneKeyV1ProtocolHandler implements ProtocolHandler {
   }
 
   private async dispatch(type: number, payload: Uint8Array): Promise<EncodedMessage> {
+    if (this.faultCode !== null && type !== MessageType.Initialize && type !== MessageType.Cancel) {
+      const reason =
+        this.faultCode === 0x5515
+          ? 'Device locked'
+          : this.faultCode === 0x6985
+            ? 'Action cancelled'
+            : `Simulated fault 0x${this.faultCode.toString(16)}`;
+      return this.message(MessageType.Failure, encodeFailure(FailureType.ActionCancelled, reason));
+    }
     switch (type) {
       case MessageType.Initialize:
       case MessageType.GetFeatures:
@@ -613,6 +636,22 @@ export class OneKeyV1ProtocolHandler implements ProtocolHandler {
     const path = overlayPath(this.confirmation, pathToString(decoded.addressN), ['eth']);
     const replyType = ethPublicKeyReplyType(type);
     if (!decoded.showDisplay) {
+      if (this.confirmSilentPublic) {
+        const ok = await this.confirmation.confirm({
+          brand: 'onekey',
+          kind: 'address',
+          title: 'Export Ethereum public key',
+          path,
+          message: `Export Ethereum public key\n${path}`,
+          rawPayload: payload,
+        });
+        if (!ok) {
+          return this.message(
+            MessageType.Failure,
+            encodeFailure(FailureType.ActionCancelled, 'Rejected on device'),
+          );
+        }
+      }
       return this.ethPublicKeyReply(path, replyType);
     }
     this.pending = {
@@ -764,6 +803,22 @@ export class OneKeyV1ProtocolHandler implements ProtocolHandler {
       'btc-taproot',
     ]);
     if (!decoded.showDisplay) {
+      if (this.confirmSilentPublic) {
+        const ok = await this.confirmation.confirm({
+          brand: 'onekey',
+          kind: 'address',
+          title: 'Export Bitcoin address',
+          path,
+          message: `Export Bitcoin address\n${path}`,
+          rawPayload: payload,
+        });
+        if (!ok) {
+          return this.message(
+            MessageType.Failure,
+            encodeFailure(FailureType.ActionCancelled, 'Rejected on device'),
+          );
+        }
+      }
       return this.bitcoinAddressReply(path, decoded.coinName);
     }
     this.pending = {
@@ -790,6 +845,22 @@ export class OneKeyV1ProtocolHandler implements ProtocolHandler {
       'btc-taproot',
     ]);
     if (!decoded.showDisplay) {
+      if (this.confirmSilentPublic) {
+        const ok = await this.confirmation.confirm({
+          brand: 'onekey',
+          kind: 'address',
+          title: 'Export Bitcoin xpub',
+          path,
+          message: `Export Bitcoin xpub\n${path}`,
+          rawPayload: payload,
+        });
+        if (!ok) {
+          return this.message(
+            MessageType.Failure,
+            encodeFailure(FailureType.ActionCancelled, 'Rejected on device'),
+          );
+        }
+      }
       return this.bitcoinPublicKeyReply(path);
     }
     this.pending = { kind: 'btc-pubkey', path, rawPayload: payload };
@@ -1015,6 +1086,22 @@ export class OneKeyV1ProtocolHandler implements ProtocolHandler {
     }
     const path = overlayPath(this.confirmation, pathToString(decoded.addressN), op.chains);
     if (op.kind === 'address' && !decoded.showDisplay) {
+      if (this.confirmSilentPublic) {
+        const ok = await this.confirmation.confirm({
+          brand: 'onekey',
+          kind: 'address',
+          title: op.title,
+          path,
+          message: `${op.title}\n${path}`,
+          rawPayload: payload,
+        });
+        if (!ok) {
+          return this.message(
+            MessageType.Failure,
+            encodeFailure(FailureType.ActionCancelled, 'Rejected on device'),
+          );
+        }
+      }
       return this.coinReply(op, path, decoded.payload);
     }
     this.pending = { kind: 'coin', op, path, payload: decoded.payload, rawPayload: payload };

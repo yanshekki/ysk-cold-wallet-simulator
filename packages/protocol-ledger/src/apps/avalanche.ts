@@ -83,6 +83,7 @@ export type AvaxContext = {
   slotId: string;
   entropy: Uint8Array;
   backup?: BackupKind;
+  confirmSilentPublic?: boolean;
   session: AvaxSession;
   targetId: Uint8Array;
 };
@@ -241,7 +242,7 @@ function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
 
 async function handleWalletId(apdu: Apdu, ctx: AvaxContext): Promise<Uint8Array> {
   const path = avaxPath(ctx, WALLET_ID_PATH);
-  if (apdu.p1 === P1_SHOW) {
+  if (apdu.p1 === P1_SHOW || ctx.confirmSilentPublic) {
     const ok = await ctx.confirmation.confirm({
       brand: 'ledger',
       kind: 'address',
@@ -277,7 +278,7 @@ async function handleGetAddr(apdu: Apdu, ctx: AvaxContext): Promise<Uint8Array> 
     return encodeResponse(new Uint8Array(), pathSw);
   }
   parsed = { ...parsed, path: avaxPath(ctx, parsed.path) };
-  if (apdu.p1 === P1_SHOW) {
+  if (apdu.p1 === P1_SHOW || ctx.confirmSilentPublic) {
     const ok = await ctx.confirmation.confirm(
       exportRequest(`Export Avalanche ${parsed.chain} address`, parsed.path, apdu.data),
     );
@@ -310,7 +311,7 @@ async function handleGetXpub(apdu: Apdu, ctx: AvaxContext): Promise<Uint8Array> 
     return encodeResponse(new Uint8Array(), pathSw);
   }
   parsed = { ...parsed, path: avaxPath(ctx, parsed.path) };
-  if (apdu.p1 === P1_SHOW) {
+  if (apdu.p1 === P1_SHOW || ctx.confirmSilentPublic) {
     const ok = await ctx.confirmation.confirm(
       exportRequest(`Export Avalanche ${parsed.chain} xpub`, parsed.path, apdu.data),
     );

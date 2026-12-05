@@ -118,55 +118,67 @@ export function startUiServer(opts: {
       return;
     }
     if (method === 'POST' && url.pathname === '/lab/run') {
-      void readBody(req).then(async (body) => {
-        let actionId = '';
-        let draft: LabDraftInput = {};
-        try {
-          const parsed = body ? (JSON.parse(body) as { actionId?: unknown; draft?: LabDraftInput }) : {};
-          actionId = typeof parsed.actionId === 'string' ? parsed.actionId : '';
-          if (parsed.draft && typeof parsed.draft === 'object') {
-            draft = parsed.draft;
+      void readBody(req)
+        .then(async (body) => {
+          let actionId = '';
+          let draft: LabDraftInput = {};
+          try {
+            const parsed = body ? (JSON.parse(body) as { actionId?: unknown; draft?: LabDraftInput }) : {};
+            actionId = typeof parsed.actionId === 'string' ? parsed.actionId : '';
+            if (parsed.draft && typeof parsed.draft === 'object') {
+              draft = parsed.draft;
+            }
+          } catch {
+            json(res, 400, { ok: false, error: 'invalid json' });
+            return;
           }
-        } catch {
-          json(res, 400, { ok: false, error: 'invalid json' });
-          return;
-        }
-        if (!actionId) {
-          json(res, 400, { ok: false, error: 'actionId required' });
-          return;
-        }
-        try {
-          const result = await opts.commands.runLab(actionId, draft);
-          json(res, 200, { ok: true, result });
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          json(res, 409, { ok: false, error: message });
-        }
-      });
+          if (!actionId) {
+            json(res, 400, { ok: false, error: 'actionId required' });
+            return;
+          }
+          try {
+            const result = await opts.commands.runLab(actionId, draft);
+            json(res, 200, { ok: true, result });
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            json(res, 409, { ok: false, error: message });
+          }
+        })
+        .catch((error) => {
+          if (!res.writableEnded) {
+            json(res, 413, { ok: false, error: error instanceof Error ? error.message : 'bad body' });
+          }
+        });
       return;
     }
     if (method === 'POST' && url.pathname === '/ble/select') {
-      void readBody(req).then((body) => {
-        let id = '';
-        try {
-          const parsed = body ? (JSON.parse(body) as { id?: unknown }) : {};
-          id = typeof parsed.id === 'string' ? parsed.id.trim() : '';
-        } catch {
-          json(res, 400, { ok: false, error: 'invalid json' });
-          return;
-        }
-        if (!id) {
-          json(res, 400, { ok: false, error: 'device id required' });
-          return;
-        }
-        try {
-          opts.commands.selectBle(id);
-          json(res, 200, { ok: true, id });
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          json(res, 409, { ok: false, error: message });
-        }
-      });
+      void readBody(req)
+        .then((body) => {
+          let id = '';
+          try {
+            const parsed = body ? (JSON.parse(body) as { id?: unknown }) : {};
+            id = typeof parsed.id === 'string' ? parsed.id.trim() : '';
+          } catch {
+            json(res, 400, { ok: false, error: 'invalid json' });
+            return;
+          }
+          if (!id) {
+            json(res, 400, { ok: false, error: 'device id required' });
+            return;
+          }
+          try {
+            opts.commands.selectBle(id);
+            json(res, 200, { ok: true, id });
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            json(res, 409, { ok: false, error: message });
+          }
+        })
+        .catch((error) => {
+          if (!res.writableEnded) {
+            json(res, 413, { ok: false, error: error instanceof Error ? error.message : 'bad body' });
+          }
+        });
       return;
     }
     if (method === 'POST' && url.pathname === '/ble/unlock') {
@@ -195,21 +207,27 @@ export function startUiServer(opts: {
       return;
     }
     if (method === 'POST' && url.pathname === '/ledger/app-name') {
-      void readBody(req).then((body) => {
-        try {
-          const parsed = body ? (JSON.parse(body) as { name?: unknown }) : {};
-          const name = typeof parsed.name === 'string' ? parsed.name.trim() : '';
-          if (!name) {
-            json(res, 400, { ok: false, error: 'name required' });
-            return;
+      void readBody(req)
+        .then((body) => {
+          try {
+            const parsed = body ? (JSON.parse(body) as { name?: unknown }) : {};
+            const name = typeof parsed.name === 'string' ? parsed.name.trim() : '';
+            if (!name) {
+              json(res, 400, { ok: false, error: 'name required' });
+              return;
+            }
+            opts.commands.setOpenAppName(name);
+            json(res, 200, { ok: true, name });
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            json(res, 409, { ok: false, error: message });
           }
-          opts.commands.setOpenAppName(name);
-          json(res, 200, { ok: true, name });
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          json(res, 409, { ok: false, error: message });
-        }
-      });
+        })
+        .catch((error) => {
+          if (!res.writableEnded) {
+            json(res, 413, { ok: false, error: error instanceof Error ? error.message : 'bad body' });
+          }
+        });
       return;
     }
         if (method === 'POST' && url.pathname === '/stop') {
@@ -223,23 +241,29 @@ export function startUiServer(opts: {
       return;
     }
     if (method === 'POST' && url.pathname === '/pairing') {
-      void readBody(req).then((body) => {
-        let code = '';
-        try {
-          const parsed = body ? (JSON.parse(body) as { code?: unknown }) : {};
-          code = typeof parsed.code === 'string' ? parsed.code : '';
-        } catch {
-          json(res, 400, { ok: false, error: 'invalid json' });
-          return;
-        }
-        const digits = code.replace(/\D/g, '');
-        if (digits.length !== 6) {
-          json(res, 400, { ok: false, error: 'pairing code must be 6 digits' });
-          return;
-        }
-        opts.pairing.submit(digits);
-        json(res, 200, { ok: true });
-      });
+      void readBody(req)
+        .then((body) => {
+          let code = '';
+          try {
+            const parsed = body ? (JSON.parse(body) as { code?: unknown }) : {};
+            code = typeof parsed.code === 'string' ? parsed.code : '';
+          } catch {
+            json(res, 400, { ok: false, error: 'invalid json' });
+            return;
+          }
+          const digits = code.replace(/\D/g, '');
+          if (digits.length !== 6) {
+            json(res, 400, { ok: false, error: 'pairing code must be 6 digits' });
+            return;
+          }
+          opts.pairing.submit(digits);
+          json(res, 200, { ok: true });
+        })
+        .catch((error) => {
+          if (!res.writableEnded) {
+            json(res, 413, { ok: false, error: error instanceof Error ? error.message : 'bad body' });
+          }
+        });
       return;
     }
     if (method === 'GET') {
@@ -318,10 +342,22 @@ function json(res: http.ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
+const MAX_UI_BODY_BYTES = 262_144;
+
 function readBody(req: http.IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
-    req.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
+    let total = 0;
+    req.on('data', (chunk) => {
+      const buf = Buffer.from(chunk);
+      total += buf.length;
+      if (total > MAX_UI_BODY_BYTES) {
+        req.destroy();
+        reject(new Error('request body too large'));
+        return;
+      }
+      chunks.push(buf);
+    });
     req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
     req.on('error', reject);
   });

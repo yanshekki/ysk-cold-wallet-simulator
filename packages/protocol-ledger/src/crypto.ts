@@ -50,7 +50,7 @@ export function deriveHdNode(
   backup: BackupKind = 'bip39',
 ): HdNode {
   const seed =
-    backup === 'slip39'
+    backup !== 'bip39'
       ? entropy
       : mnemonicToSeedSync(mnemonicFromEntropy(entropy), passphrase ?? '');
   return deriveHdNodeFromSeed(seed, path);
@@ -80,8 +80,8 @@ export async function seedFor(
     return cached;
   }
   const pass = await confirmation.getPassphrase(slotId);
-  if (backup === 'slip39') {
-    return entropy;
+  if (backup !== 'bip39') {
+    return entropy.slice();
   }
   return mnemonicToSeedSync(mnemonicFromEntropy(entropy), pass ?? '');
 }
@@ -111,6 +111,13 @@ export function replaceSeedCache(cache: SeedCache, seed: Uint8Array, icarusRoot?
   cache.icarusRoot = icarusRoot?.slice();
 }
 
+export function clearSeedCache(cache: SeedCache): void {
+  cache.seed?.fill(0);
+  cache.icarusRoot?.fill(0);
+  cache.seed = undefined;
+  cache.icarusRoot = undefined;
+}
+
 export async function icarusRootFor(
   confirmation: ConfirmationPort,
   slotId: string,
@@ -121,7 +128,7 @@ export async function icarusRootFor(
   if (cached) {
     return cached;
   }
-  if (backup === 'slip39') {
+  if (backup !== 'bip39') {
     return undefined;
   }
   const pass = await confirmation.getPassphrase(slotId);
@@ -202,7 +209,7 @@ export function deriveEd25519PrivateKey(
   backup: BackupKind = 'bip39',
 ): Uint8Array {
   const seed =
-    backup === 'slip39'
+    backup !== 'bip39'
       ? entropy
       : mnemonicToSeedSync(mnemonicFromEntropy(entropy), passphrase ?? '');
   return deriveEd25519PrivateKeyFromSeed(seed, path);

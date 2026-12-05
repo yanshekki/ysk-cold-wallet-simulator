@@ -8,7 +8,7 @@ import { sha256 } from '@noble/hashes/sha2';
 import { sha512 } from '@noble/hashes/sha2';
 import { keccak_256, sha3_256 } from '@noble/hashes/sha3';
 import { blake2b } from '@noble/hashes/blake2b';
-import type { BackupKind, ChainPathMap } from '@cws/contracts';
+import type { BackupKind, Bip39Language, ChainPathMap } from '@cws/contracts';
 import { CHAIN_PATH_LABELS, mergeChainPaths, type ChainPathId } from '@cws/contracts';
 import { cardanoEnterprise as cardanoEnterpriseAddr, deriveIcarus, tonBounceable as tonBounceableAddr } from '@cws/protocol-ledger';
 import { toBip32Seed } from './seed';
@@ -18,7 +18,37 @@ export type InspectRow = {
   label: string;
   path: string;
   address: string;
+  xpub?: string;
+  accountPath?: string;
 };
+
+const YPUB_VERSIONS = { private: 0x049d7878, public: 0x049d7cb2 };
+const ZPUB_VERSIONS = { private: 0x04b2430c, public: 0x04b24746 };
+
+function deriveAccountXpub(
+  seed: Uint8Array,
+  accountPath: string,
+  versions?: { private: number; public: number },
+): string | undefined {
+  try {
+    const master = HDKey.fromMasterSeed(seed, versions);
+    const acct = master.derive(accountPath);
+    const xpub = acct.publicExtendedKey;
+    acct.wipePrivateData();
+    master.wipePrivateData();
+    return xpub;
+  } catch {
+    return undefined;
+  }
+}
+
+function accountPrefixOf(fullPath: string): string {
+  const parts = fullPath.replace(/^m\/?/, '').split('/').filter(Boolean);
+  if (parts.length >= 3) {
+    return `m/${parts.slice(0, 3).join('/')}`;
+  }
+  return fullPath;
+}
 
 const b58c = createBase58check(sha256);
 const utf8 = new TextEncoder();
@@ -53,11 +83,17 @@ function taggedHash(tag: string, message: Uint8Array): Uint8Array {
 }
 
 function secpKey(seed: Uint8Array, path: string): Uint8Array {
-  const child = HDKey.fromMasterSeed(seed).derive(path);
-  if (!child.privateKey) {
-    throw new Error(`no private key at ${path}`);
+  const master = HDKey.fromMasterSeed(seed);
+  const child = master.derive(path);
+  try {
+    if (!child.privateKey) {
+      throw new Error(`no private key at ${path}`);
+    }
+    return child.privateKey.slice();
+  } finally {
+    child.wipePrivateData();
+    master.wipePrivateData();
   }
-  return child.privateKey;
 }
 
 function checksumEth(address: string): string {
@@ -297,10 +333,11 @@ function makeInspectCtx(
   backup: BackupKind,
   passphrase: string,
   paths?: ChainPathMap,
+  wordlist: Bip39Language = 'en',
 ): InspectCtx {
   return {
     secret,
-    seed: toBip32Seed(secret, backup, backup === 'bip39' ? passphrase : ''),
+    seed: toBip32Seed(secret, backup, backup === 'bip39' ? passphrase : '', wordlist),
     backup,
     passphrase,
     map: mergeChainPaths(paths),
@@ -311,45 +348,93 @@ function inspectWithCtx(ctx: InspectCtx, ids?: readonly ChainPathId[]): InspectR
   const { seed, secret, passphrase, backup, map } = ctx;
   const wanted = ids ? new Set(ids) : null;
   const include = (id: ChainPathId) => !wanted || wanted.has(id);
-  const row = (id: ChainPathId, address: string): InspectRow => ({
+  const row = (id: ChainPathId, address: string, xpub?: string, accountPath?: string): InspectRow => ({
     id,
     label: CHAIN_PATH_LABELS[id],
     path: map[id],
     address,
+    ...(xpub ? { xpub, accountPath } : {}),
   });
+  const withWipedKey = <T>(priv: Uint8Array, fn: (k: Uint8Array) => T): T => {
+    try {
+      return fn(priv);
+    } finally {
+      priv.fill(0);
+    }
+  };
   const rows: InspectRow[] = [];
   if (include('btc-legacy')) {
-    rows.push(row('btc-legacy', bitcoinP2pkh(secpKey(seed, map['btc-legacy']))));
+    const acct = accountPrefixOf(map['btc-legacy']);
+    rows.push(
+      row(
+        'btc-legacy',
+        withWipedKey(secpKey(seed, map['btc-legacy']), (k) => bitcoinP2pkh(k)),
+        deriveAccountXpub(seed, acct),
+        acct,
+      ),
+    );
   }
   if (include('btc-nested')) {
-    rows.push(row('btc-nested', bitcoinP2shP2wpkh(secpKey(seed, map['btc-nested']))));
+    const acct = accountPrefixOf(map['btc-nested']);
+    rows.push(
+      row(
+        'btc-nested',
+        withWipedKey(secpKey(seed, map['btc-nested']), (k) => bitcoinP2shP2wpkh(k)),
+        deriveAccountXpub(seed, acct, YPUB_VERSIONS),
+        acct,
+      ),
+    );
   }
   if (include('btc-native')) {
-    rows.push(row('btc-native', bitcoinP2wpkh(secpKey(seed, map['btc-native']))));
+    const acct = accountPrefixOf(map['btc-native']);
+    rows.push(
+      row(
+        'btc-native',
+        withWipedKey(secpKey(seed, map['btc-native']), (k) => bitcoinP2wpkh(k)),
+        deriveAccountXpub(seed, acct, ZPUB_VERSIONS),
+        acct,
+      ),
+    );
   }
   if (include('btc-taproot')) {
-    rows.push(row('btc-taproot', bitcoinP2tr(secpKey(seed, map['btc-taproot']))));
+    const acct = accountPrefixOf(map['btc-taproot']);
+    rows.push(
+      row(
+        'btc-taproot',
+        withWipedKey(secpKey(seed, map['btc-taproot']), (k) => bitcoinP2tr(k)),
+        deriveAccountXpub(seed, acct),
+        acct,
+      ),
+    );
   }
   if (include('ltc')) {
-    rows.push(row('ltc', bitcoinP2wpkh(secpKey(seed, map.ltc), 'ltc')));
+    rows.push(row('ltc', withWipedKey(secpKey(seed, map.ltc), (k) => bitcoinP2wpkh(k, 'ltc'))));
   }
   if (include('doge')) {
-    rows.push(row('doge', bitcoinP2pkh(secpKey(seed, map.doge), 0x1e)));
+    rows.push(row('doge', withWipedKey(secpKey(seed, map.doge), (k) => bitcoinP2pkh(k, 0x1e))));
   }
   if (include('eth')) {
-    rows.push(row('eth', ethAddress(secpKey(seed, map.eth))));
+    const acct = accountPrefixOf(map.eth);
+    rows.push(
+      row(
+        'eth',
+        withWipedKey(secpKey(seed, map.eth), (k) => ethAddress(k)),
+        deriveAccountXpub(seed, acct),
+        acct,
+      ),
+    );
   }
   if (include('avax')) {
-    rows.push(row('avax', avalancheX(secpKey(seed, map.avax))));
+    rows.push(row('avax', withWipedKey(secpKey(seed, map.avax), (k) => avalancheX(k))));
   }
   if (include('trx')) {
-    rows.push(row('trx', tronAddress(secpKey(seed, map.trx))));
+    rows.push(row('trx', withWipedKey(secpKey(seed, map.trx), (k) => tronAddress(k))));
   }
   if (include('atom')) {
-    rows.push(row('atom', cosmosAddress(secpKey(seed, map.atom))));
+    rows.push(row('atom', withWipedKey(secpKey(seed, map.atom), (k) => cosmosAddress(k))));
   }
   if (include('xrp')) {
-    rows.push(row('xrp', xrpAddress(secpKey(seed, map.xrp))));
+    rows.push(row('xrp', withWipedKey(secpKey(seed, map.xrp), (k) => xrpAddress(k))));
   }
   if (include('near')) {
     rows.push(row('near', nearImplicit(seed, map.near)));
@@ -384,8 +469,14 @@ export function inspectAddresses(
   passphrase = '',
   paths?: ChainPathMap,
   ids?: readonly ChainPathId[],
+  wordlist: Bip39Language = 'en',
 ): InspectRow[] {
-  return inspectWithCtx(makeInspectCtx(secret, backup, passphrase, paths), ids);
+  const ctx = makeInspectCtx(secret, backup, passphrase, paths, wordlist);
+  try {
+    return inspectWithCtx(ctx, ids);
+  } finally {
+    ctx.seed.fill(0);
+  }
 }
 
 function yieldUi(): Promise<void> {
@@ -410,23 +501,28 @@ export async function inspectAddressesChunked(
     chunkSize?: number;
     yieldFrame?: () => Promise<void>;
     shouldAbort?: () => boolean;
+    wordlist?: Bip39Language;
   },
 ): Promise<InspectRow[]> {
-  const ctx = makeInspectCtx(secret, backup, passphrase, paths);
-  const order = ids ?? DEFAULT_INSPECT_ORDER;
-  const size = options?.chunkSize ?? INSPECT_CHUNK_SIZE;
-  const yieldFrame = options?.yieldFrame ?? yieldUi;
-  const rows: InspectRow[] = [];
-  for (let i = 0; i < order.length; i += size) {
-    if (options?.shouldAbort?.()) {
-      return rows;
+  const ctx = makeInspectCtx(secret, backup, passphrase, paths, options?.wordlist ?? 'en');
+  try {
+    const order = ids ?? DEFAULT_INSPECT_ORDER;
+    const size = options?.chunkSize ?? INSPECT_CHUNK_SIZE;
+    const yieldFrame = options?.yieldFrame ?? yieldUi;
+    const rows: InspectRow[] = [];
+    for (let i = 0; i < order.length; i += size) {
+      if (options?.shouldAbort?.()) {
+        return rows;
+      }
+      await yieldFrame();
+      if (options?.shouldAbort?.()) {
+        return rows;
+      }
+      rows.push(...inspectWithCtx(ctx, order.slice(i, i + size)));
+      options?.onChunk?.([...rows]);
     }
-    await yieldFrame();
-    if (options?.shouldAbort?.()) {
-      return rows;
-    }
-    rows.push(...inspectWithCtx(ctx, order.slice(i, i + size)));
-    options?.onChunk?.([...rows]);
+    return rows;
+  } finally {
+    ctx.seed.fill(0);
   }
-  return rows;
 }
