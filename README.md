@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Version 1.1.12 (build 18)** · [YSK Limited](https://ysk.hk) · [Product page](https://ysk.hk/products/ysk-cold-wallet-simulator)
+**Version 1.2.1 (build 20)** · [YSK Limited](https://ysk.hk) · [Product page](https://ysk.hk/products/ysk-cold-wallet-simulator)
 
 [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) · [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) · [APK](https://ysk.hk/downloads/CWS-1.1.6-12.apk)
 
@@ -14,7 +14,7 @@ Repository: [github.com/yanshekki/ysk-cold-wallet-simulator](https://github.com/
 
 A phone application for developers and wallet teams who need to test interoperability with selected Bluetooth hardware wallets.
 
-The phone holds a BIP39 or SLIP-39 secret in operating-system secure storage and speaks the vendor protocol. A desktop proxy can present that phone as a USB HID device. Account data can also leave the phone as an animated or static QR code.
+The phone seals a BIP-39, SLIP-39, or raw BIP-32 test secret in operating-system secure storage (`cws-v3` `AES-256-GCM-SIV` envelope with two-phase lossless migration) and speaks the vendor protocol with simulated hardware displays. A desktop proxy can present that phone as a USB HID device. Account data and air-gap signatures can also leave the phone as animated UR, BBQr, or SeedQR codes.
 
 The phone app and the proxy UI include English, 繁體中文（香港）, Español, العربية, Português, Bahasa Indonesia, Français, 日本語, Русский, and Deutsch.
 
@@ -28,7 +28,7 @@ CWS is a simulator. It is not a secure element. Ledger, Trezor, and OneKey do no
 
 ## Downloads
 
-Version 1.1.12 (build 18). It keeps the 1.1.8 Trezor 2.13.1 baseline and matches Ledger Avalanche app 1.4.24 path roots (`44'/9000'` and `44'/60'`, five-component cap) and Ledger Tron SIGN/SIGN_HASH P2 plus app 0.8.3 session abort / unsigned personal-message length. Seeds are not absolutely safe.
+Version 1.2.1 (build 20). It adds the Precision Bench UI with simulated hardware screens, `cws-v3` (`AES-256-GCM-SIV` + `HKDF-SHA512` + `AAD`) vault sealing with two-phase lossless migration from legacy `v1`/`v2` slots, optional Custom Vault PIN and `.cwsvault` encrypted backups, a 5-source conditioned entropy engine (NIST SP 800-90B health checks + Commit-Reveal + `HMAC-DRBG`), 10-language BIP-39 (`zh-HK` for Traditional Chinese), multi-group SLIP-39, BIP-85 child derivation, `SeedQR`/`CompactSeedQR`/`ur:crypto-seed` codecs, and protocol/proxy transport fixes while keeping the 1.1.12 Ledger Avalanche 1.4.24 / Tron 0.8.3 and 1.1.8 Trezor 2.13.1 baselines. Seeds are not absolutely safe.
 
 [GitHub Release v1.1.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.1.0) is the only tag. It is notes only: no APK, IPA, or desktop package is attached. Later notes do not attach binaries either. See [docs/releases/README.md](docs/releases/README.md).
 
@@ -43,7 +43,7 @@ Version 1.1.12 (build 18). It keeps the 1.1.8 Trezor 2.13.1 baseline and matches
 
 Virtual HID exists for Linux (`/dev/uhid`, including the Ubuntu package) and for the macOS CWS Proxy app. It is not implemented for Windows.
 
-Product version **1.1.12** and build **18** come from `apps/mobile/app.json` (`version`, `versionCode`, `buildNumber`). Expo prebuild writes the Android `versionName` / `versionCode` and the iOS `CFBundleShortVersionString` / `CFBundleVersion`. Workspace packages that ship with the app are version `1.1.12`. The macOS proxy marketing version and build are **1.1.12 (build 18)** (`MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in the Xcode project).
+Product version **1.2.1** and build **20** come from `apps/mobile/app.json` (`version`, `versionCode`, `buildNumber`). Expo prebuild writes the Android `versionName` / `versionCode` and the iOS `CFBundleShortVersionString` / `CFBundleVersion`. Workspace packages that ship with the app are version `1.2.1`. The macOS proxy marketing version and build are **1.2.1 (build 20)** (`MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in the Xcode project).
 
 ## Quick start
 
@@ -188,9 +188,9 @@ A transaction signature, a message signature, and a backup-seed export wait for 
 
 ## Security
 
-The secret is stored with `WHEN_UNLOCKED_THIS_DEVICE_ONLY`. A release build also sets `requireAuthentication`. The phrase is not written to the clipboard. The phrase and share screens do not offer a copy button. Import reads the clipboard only after Paste is confirmed. A release build asks the OS authenticator before reveal, import, save, sign, and seed export. Android release builds set `FLAG_SECURE` on secret screens. Those skips exist only when `__DEV__` is true.
+The secret is sealed in a `cws-v3` (`RFC 8452 AES-256-GCM-SIV` + `HKDF-SHA512` + `AAD`) envelope inside `expo-secure-store` with `WHEN_UNLOCKED_THIS_DEVICE_ONLY` (plus `requireAuthentication` in release builds), and legacy `v1`/`v2` slots upgrade losslessly via a two-phase encrypted recovery journal (`cws.mig.*`). An optional Custom Vault PIN adds a second key factor, and `.cwsvault` exports password-encrypted backups. Decrypted byte buffers in RAM are zeroized on lock (`lockVaultMemory`), wall-clock idle time is enforced across sleep/wake, secret QRs render as direct view matrices without writing temporary image files, and a top-level privacy curtain masks the app switcher. The phrase is not written to the clipboard, and phrase/share screens do not offer a copy button. Import reads the clipboard only after Paste is confirmed. A release build asks the OS authenticator before reveal, import, save, sign, and seed export. Android release builds set `FLAG_SECURE`. Those skips exist only when `__DEV__` is true.
 
-That is not hardware-wallet safety. The hot-wallet baseline is progress toward Phantom, Rabby, and MetaMask mobile. It is not a secure element. Compatibility choices that stay open in 1.1.9:
+That is not hardware-wallet safety. The hot-wallet baseline is progress toward Phantom, Rabby, and MetaMask mobile. It is not a secure element. Compatibility choices that stay open in 1.2.1:
 
 - WebHID forwards reports with no command allowlist.
 - The local trezord bridge on `127.0.0.1` reflects the request `Origin`.
@@ -212,6 +212,7 @@ What was run, and what was not, is in [docs/testing.md](docs/testing.md). In Oct
 | [docs/security.md](docs/security.md) | Public security statement |
 | [docs/testing.md](docs/testing.md) | What was tested, and what was not |
 | [docs/releases/README.md](docs/releases/README.md) | Release notes index |
+| [docs/releases/1.2.1.md](docs/releases/1.2.1.md) | Bilingual notes for 1.2.1 (build 20) |
 | [docs/releases/1.1.12.md](docs/releases/1.1.12.md) | Bilingual notes for 1.1.12 (build 18) |
 | [docs/releases/1.1.9.md](docs/releases/1.1.9.md) | Bilingual notes for 1.1.9 (build 15) |
 | [docs/releases/1.1.7.md](docs/releases/1.1.7.md) | Bilingual notes for 1.1.7 (build 13) |

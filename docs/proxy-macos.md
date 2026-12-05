@@ -2,7 +2,7 @@
 
 **YSK Limited** · [ysk.hk/products/ysk-cold-wallet-simulator](https://ysk.hk/products/ysk-cold-wallet-simulator)
 
-CWS Proxy bundle `hk.ysk.cws.proxy` · version **1.1.9 (build 15)**
+CWS Proxy bundle `hk.ysk.cws.proxy` · version **1.2.1 (build 20)**
 
 Seeds are not absolutely safe. The proxy forwards bytes. Signing stays on the phone. Read [security.md](security.md) before you use a secret.
 
@@ -71,7 +71,7 @@ apps/proxy/macos/CWSProxy/DerivedData/Build/Products/Debug/CWS Proxy.app
 
 `apps/proxy/macos/CWSProxy/DerivedData/` is gitignored. Cleaning Derived Data deletes this build.
 
-Bundle id `hk.ysk.cws.proxy`. Display name CWS Proxy. `Info.plist` is `apps/proxy/macos/CWSProxy/CWSProxy/Info.plist`. Marketing version 1.1.9 and build 15 come from the Xcode project. The phone app is 1.1.9 (build 15).
+Bundle id `hk.ysk.cws.proxy`. Display name CWS Proxy. `Info.plist` is `apps/proxy/macos/Info.plist` (and `NodeInfo.plist` for the bundled Node helper). Marketing version 1.2.1 and build 20 come from the Xcode project. The phone app is 1.2.1 (build 20).
 
 ## Applications
 
@@ -114,6 +114,8 @@ The proxy only forwards bytes. Signing stays on the phone. Seeds are not absolut
 
 - [security.md](security.md)
 - [store/README.md](store/README.md)
+- [releases/1.2.1.md](releases/1.2.1.md)
+- [releases/1.1.12.md](releases/1.1.12.md)
 - [releases/1.1.9.md](releases/1.1.9.md)
 - [releases/1.1.7.md](releases/1.1.7.md)
 - [releases/1.1.6.md](releases/1.1.6.md)
@@ -124,7 +126,7 @@ The proxy only forwards bytes. Signing stays on the phone. Seeds are not absolut
 
 **YSK Limited** · [ysk.hk/products/ysk-cold-wallet-simulator](https://ysk.hk/products/ysk-cold-wallet-simulator)
 
-CWS Proxy 套件識別碼 `hk.ysk.cws.proxy` · 版本 **1.1.9（組建編號 15）**
+CWS Proxy 套件識別碼 `hk.ysk.cws.proxy` · 版本 **1.2.1（組建編號 20）**
 
 種子並非絕對安全。代理程式只轉送位元組。簽署留在手機上。使用秘密資料之前，請先閱讀 [security.md](security.md)。
 
@@ -193,7 +195,7 @@ apps/proxy/macos/CWSProxy/DerivedData/Build/Products/Debug/CWS Proxy.app
 
 `apps/proxy/macos/CWSProxy/DerivedData/` 已列入 gitignore。清除 Derived Data 會刪除這個組建。
 
-套件識別碼 `hk.ysk.cws.proxy`。顯示名稱 CWS Proxy。`Info.plist` 是 `apps/proxy/macos/CWSProxy/CWSProxy/Info.plist`。行銷版本 1.1.9 與組建編號 15 來自 Xcode 專案。手機應用程式是 1.1.9（組建編號 15）。
+套件識別碼 `hk.ysk.cws.proxy`。顯示名稱 CWS Proxy。`Info.plist` 位於 `apps/proxy/macos/Info.plist`（內置 Node 輔助程式為 `NodeInfo.plist`）。行銷版本 1.2.1 與組建編號 20 來自 Xcode 專案。手機應用程式同為 1.2.1（組建編號 20）。
 
 ### 「應用程式」資料夾
 
@@ -236,6 +238,8 @@ open "/Applications/CWS Proxy.app"
 
 - [security.md](security.md)
 - [store/README.md](store/README.md)
+- [releases/1.2.1.md](releases/1.2.1.md)
+- [releases/1.1.12.md](releases/1.1.12.md)
 - [releases/1.1.9.md](releases/1.1.9.md)
 - [releases/1.1.7.md](releases/1.1.7.md)
 - [releases/1.1.6.md](releases/1.1.6.md)

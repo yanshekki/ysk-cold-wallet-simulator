@@ -4,7 +4,7 @@
 
 Phone `hk.ysk.cws` · CWS Proxy `hk.ysk.cws.proxy`
 
-The source tree is **1.1.12 (build 18)**. The only git tag before this note is [v1.1.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.1.0). That GitHub Release attaches no APK, IPA, or desktop package. The notes below attach no binaries either.
+The source tree is **1.2.1 (build 20)**. The only git tag before this note is [v1.1.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.1.0). That GitHub Release attaches no APK, IPA, or desktop package. The notes below attach no binaries either.
 
 Android is on [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws). The iOS App Store listing and the CWS Proxy Mac App Store listing are coming soon. A local macOS build is [../proxy-macos.md](../proxy-macos.md).
 
@@ -12,6 +12,7 @@ Seeds are not absolutely safe. The public statement is [../security.md](../secur
 
 | Version | Note |
 | --- | --- |
+| 1.2.1 (build 20) | [1.2.1.md](1.2.1.md) — Precision Bench UI, `cws-v3` (`AES-256-GCM-SIV`) lossless vault migration, 5-source entropy & seed codecs, `zh-HK` unification |
 | 1.1.12 (build 18) | [1.1.12.md](1.1.12.md) — Ledger Avalanche 1.4.24 path roots; Tron SIGN P2 and 0.8.3 session / length |
 | 1.1.9 (build 15) | [1.1.9.md](1.1.9.md) — Ledger Ethereum 1.24.0 SIGN_TX RLP, personal-sign u32, EIP-712 V2 |
 | 1.1.8 (build 14) | [1.1.8.md](1.1.8.md) — Trezor 2.13.1 Solana v1 / sysvar; Ledger Cardano 8.0.11 address length |
@@ -32,7 +33,7 @@ Each note is historical. A later note does not rewrite an earlier one.
 
 手機套件 `hk.ysk.cws` · CWS Proxy 套件 `hk.ysk.cws.proxy`
 
-原始碼樹是 **1.1.12（組建編號 18）**。此說明之前唯一的 git 標籤是 [v1.1.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.1.0)。該 GitHub Release 沒有附上 APK、IPA 或桌面安裝包。下列說明同樣沒有附上二進位檔。
+原始碼樹是 **1.2.1（組建編號 20）**。此說明之前唯一的 git 標籤是 [v1.1.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.1.0)。該 GitHub Release 沒有附上 APK、IPA 或桌面安裝包。下列說明同樣沒有附上二進位檔。
 
 Android 在 [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws)。iOS App Store 與 CWS Proxy 的 Mac App Store 均即將推出。macOS 本機組建見 [../proxy-macos.md](../proxy-macos.md)。
 
@@ -40,6 +41,7 @@ Android 在 [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.c
 
 | 版本 | 說明 |
 | --- | --- |
+| 1.2.1（組建編號 20） | [1.2.1.md](1.2.1.md) — Precision Bench 介面、`cws-v3`（`AES-256-GCM-SIV`）無損金庫遷移、五源隨機引擎與種子編解碼、`zh-HK` 統一 |
 | 1.1.12（組建編號 18） | [1.1.12.md](1.1.12.md) — Ledger Avalanche 1.4.24 路徑根；Tron SIGN P2 與 0.8.3 工作階段／長度 |
 | 1.1.9（組建編號 15） | [1.1.9.md](1.1.9.md) — Ledger Ethereum 1.24.0 SIGN_TX RLP、personal-sign u32、EIP-712 V2 |
 | 1.1.8（組建編號 14） | [1.1.8.md](1.1.8.md) — Trezor 2.13.1 Solana v1／sysvar；Ledger Cardano 8.0.11 地址長度 |

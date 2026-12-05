@@ -1,6 +1,6 @@
 # Trezor, OneKey, and QR wire notes
 
-Maintainer wire notes for the 1.1.9 tree. They are not a product guarantee. Seeds are not absolutely safe.
+Maintainer wire notes through the 1.2.1 (build 20) tree. They are not a product guarantee. Seeds are not absolutely safe.
 
 Research date: 30 Oct 2026. Ledger APDU stages are in [ledger-apdu.md](ledger-apdu.md). The phased backlog for Trezor, OneKey, QR, Proxy, and the remaining Ledger work is [full-vendor-parity-plan.md](full-vendor-parity-plan.md). This note is the diff for the other protocols this tree actually speaks. Seeds are not absolutely safe.
 
@@ -64,6 +64,6 @@ Type strings this tree encodes, checked against [KeystoneHQ/ur-registry `Registr
 | `sol-sign-request` / `sol-signature` | Keystone SOL registry | animated sign | MATCH, `chainSign.test.ts` |
 | `cosmos-sign-request` / `cosmos-signature` | Keystone Cosmos registry | animated sign | MATCH, `chainSign.test.ts` |
 
-Fountain encoding uses `@ngraveio/bc-ur`. BBQR is a separate Coldcard multipart format and has its own encoder.
+Fountain encoding uses `@ngraveio/bc-ur`. BBQR is a separate Coldcard multipart format and has its own encoder. In 1.2.1 (build 20), `ur:crypto-seed` encodes raw 16–32-byte BIP-39 entropy (fixing earlier `seed[0..32]` truncation), `crypto-hdkey` distinguishes master vs parent fingerprints, and optical `SeedQR` (48/96 digits) and `CompactSeedQR` (binary 16–32B) codecs are supported in `@cws/sdk`.
 
 KEEP, present in the Keystone core registry and not implemented here: `uuid`, `bytes`, `crypto-keypath`, `crypto-coin-info`, `crypto-eckey`, `crypto-psbt-extend`, `qr-hardware-call`, `key-derivation-call`, `key-derivation-schema`, `derive-context-hash-call`. No encoder was added for those. `crypto-seed` in the profile list is a CWS export name, not a core registry type in that file.

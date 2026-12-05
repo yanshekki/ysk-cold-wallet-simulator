@@ -1,6 +1,6 @@
 # YSK Cold Wallet Simulator
 
-**版本 1.1.12（組建編號 18）** · [YSK Limited](https://ysk.hk) · [產品頁](https://ysk.hk/products/ysk-cold-wallet-simulator)
+**版本 1.2.1（組建編號 20）** · [YSK Limited](https://ysk.hk) · [產品頁](https://ysk.hk/products/ysk-cold-wallet-simulator)
 
 [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) · [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) · [APK](https://ysk.hk/downloads/CWS-1.1.6-12.apk)
 
@@ -12,7 +12,7 @@
 
 本軟件給需要測試錢包互通的開發者及錢包團隊使用。手機以藍牙周邊裝置的形式，模擬指定的硬體錢包，並以供應商協議與第三方錢包通訊。
 
-手機把 BIP39 或 SLIP-39 秘密資料存放於作業系統的安全儲存。桌面代理程式可把該手機呈現為 USB HID 裝置。帳戶資料亦可以動畫或靜態二維碼離開手機。
+手機把 BIP-39、SLIP-39 或原始 BIP-32 測試秘密資料以 `cws-v3`（`AES-256-GCM-SIV` 認證加密，具雙階段無損自動遷移）存放於作業系統安全儲存，並配合模擬實體硬體螢幕與供應商協議通訊。桌面代理程式可把該手機呈現為 USB HID 裝置。帳戶資料與離線簽署亦可經動畫 UR、BBQr 或 SeedQR 二維碼進出手機。
 
 手機應用程式與代理程式介面提供 English、繁體中文（香港）、Español、العربية、Português、Bahasa Indonesia、Français、日本語、Русский 及 Deutsch。
 
@@ -26,7 +26,7 @@ CWS 是模擬器。它不是安全元件。Ledger、Trezor 及 OneKey 均未認�
 
 ## 下載
 
-版本 1.1.12（組建編號 18），保留 1.1.8 的 Trezor 2.13.1 基線，並對齊 Ledger Avalanche 應用程式 1.4.24 的路徑根（`44'/9000'` 與 `44'/60'`，五元件上限），以及 Ledger Tron 的 SIGN／SIGN_HASH P2 與應用程式 0.8.3 的工作階段中止／無符號 personal-message 長度。種子並非絕對安全。
+版本 1.2.1（組建編號 20），加入 Precision Bench 介面與模擬硬體螢幕、`cws-v3`（`AES-256-GCM-SIV` + `HKDF-SHA512` + `AAD`）金庫封裝與舊版 `v1`／`v2` 雙階段無損自動升級、可選自訂保險庫 PIN 與 `.cwsvault` 加密備份、五源混合真隨機引擎（NIST SP 800-90B 健康檢測 + 事前承諾雜湊 + `HMAC-DRBG`）、十語系 BIP-39（繁體中文統一為 `zh-HK`）、多群組 SLIP-39、BIP-85 子種子衍生、`SeedQR`／`CompactSeedQR`／`ur:crypto-seed` 編解碼及多項協議與代理程式修正，同時保留 1.1.12 的 Ledger Avalanche 1.4.24／Tron 0.8.3 及 1.1.8 的 Trezor 2.13.1 基線。種子並非絕對安全。
 
 [GitHub Release v1.1.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.1.0) 是唯一的標籤。該頁只有說明，沒有附上 APK、IPA 或桌面安裝包。其後的說明同樣沒有附上二進位檔。見 [releases/README.md](releases/README.md)。
 
@@ -41,7 +41,7 @@ CWS 是模擬器。它不是安全元件。Ledger、Trezor 及 OneKey 均未認�
 
 虛擬 HID 在 Linux（`/dev/uhid`，包括 Ubuntu 安裝包）及 macOS 的 CWS Proxy 應用程式實現。Windows 沒有虛擬 HID。
 
-產品版本 **1.1.12** 與組建編號 **18** 來自 `apps/mobile/app.json` 的 `version`、`versionCode` 及 `buildNumber`。Expo prebuild 會寫入 Android 的 `versionName`／`versionCode`，以及 iOS 的 `CFBundleShortVersionString`／`CFBundleVersion`。隨應用程式發行的工作區套件版本同為 `1.1.12`。macOS 代理程式的行銷版本與組建編號為 **1.1.12（組建編號 18）**（Xcode 專案的 `MARKETING_VERSION`／`CURRENT_PROJECT_VERSION`）。
+產品版本 **1.2.1** 與組建編號 **20** 來自 `apps/mobile/app.json` 的 `version`、`versionCode` 及 `buildNumber`。Expo prebuild 會寫入 Android 的 `versionName`／`versionCode`，以及 iOS 的 `CFBundleShortVersionString`／`CFBundleVersion`。隨應用程式發行的工作區套件版本同為 `1.2.1`。macOS 代理程式的行銷版本與組建編號為 **1.2.1（組建編號 20）**（Xcode 專案的 `MARKETING_VERSION`／`CURRENT_PROJECT_VERSION`）。
 
 ## 快速開始
 
@@ -186,9 +186,9 @@ OneKey Mini 沒有藍牙，本軟件不予模擬。
 
 ## 保安
 
-秘密資料以 `WHEN_UNLOCKED_THIS_DEVICE_ONLY` 儲存。正式組建另設定 `requireAuthentication`。助記詞不會寫入剪貼簿。助記詞與份額畫面沒有複製按鈕。匯入只在確認貼上之後才讀取剪貼簿。正式組建在顯示、匯入、儲存、簽署及匯出種子之前，會要求作業系統認證。Android 正式組建在秘密畫面設定 `FLAG_SECURE`。這些略過只在 `__DEV__` 為真時存在。
+秘密資料以 `cws-v3`（`RFC 8452 AES-256-GCM-SIV` + `HKDF-SHA512` + `AAD`）封裝存放於 `expo-secure-store`，使用 `WHEN_UNLOCKED_THIS_DEVICE_ONLY`（正式組建另設定 `requireAuthentication`），並透過雙階段加密復原日誌（`cws.mig.*`）將舊版 `v1`／`v2` 插槽自動無損升級。使用者可選配自訂保險庫 PIN 作為第二重金鑰因子，亦可匯出密碼加密的 `.cwsvault` 備份檔。記憶體內的解密位元組緩衝區於鎖定時覆寫清零（`lockVaultMemory`），休眠喚醒時強制核對實際牆上時鐘閒置時間，敏感二維碼以原生視圖矩陣直接繪製而不產生暫存圖片檔，切換至背景時亦由頂層私隱遮罩覆蓋畫面。助記詞不會寫入剪貼簿，助記詞與份額畫面亦沒有複製按鈕。匯入只在確認貼上之後才讀取剪貼簿。正式組建在顯示、匯入、儲存、簽署及匯出種子之前，會要求作業系統認證。Android 正式組建設定 `FLAG_SECURE`。這些略過只在 `__DEV__` 為真時存在。
 
-這不是硬體錢包級安全。熱錢包基線是朝向 Phantom、Rabby 及 MetaMask 手機版的進度。它不是安全元件。1.1.9 仍保留的相容選擇：
+這不是硬體錢包級安全。熱錢包基線是朝向 Phantom、Rabby 及 MetaMask 手機版的進度。它不是安全元件。1.2.1 仍保留的相容選擇：
 
 - WebHID 轉送報告時沒有指令允許清單。
 - 本機 trezord 橋接器聽 `127.0.0.1`，並反映請求的 `Origin`。
@@ -210,6 +210,7 @@ OneKey Mini 沒有藍牙，本軟件不予模擬。
 | [security.md](security.md) | 公開保安說明 |
 | [testing.md](testing.md) | 測過甚麼、沒有測過甚麼 |
 | [releases/README.md](releases/README.md) | 發行說明索引 |
+| [releases/1.2.1.md](releases/1.2.1.md) | 1.2.1（組建編號 20）的雙語發行說明 |
 | [releases/1.1.12.md](releases/1.1.12.md) | 1.1.12（組建編號 18）的雙語發行說明 |
 | [releases/1.1.9.md](releases/1.1.9.md) | 1.1.9（組建編號 15）的雙語發行說明 |
 | [releases/1.1.7.md](releases/1.1.7.md) | 1.1.7（組建編號 13）的雙語發行說明 |

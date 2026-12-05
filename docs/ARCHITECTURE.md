@@ -1,7 +1,7 @@
 # YSK Cold Wallet Simulator — Architecture Document
 
 **Project:** `ysk-cold-wallet-simulator`  
-**Product:** YSK Cold Wallet Simulator (CWS), version 1.1.9 (build 15)  
+**Product:** YSK Cold Wallet Simulator (CWS), version 1.2.1 (build 20)  
 **Publisher:** YSK Limited  
 **Product page:** https://ysk.hk/products/ysk-cold-wallet-simulator  
 **Layout:** Expo TypeScript monorepo  
@@ -91,14 +91,14 @@ ysk-cold-wallet-simulator/
 │   ├── mobile/                 # Expo app (BLE peripheral + vault + QR)
 │   └── proxy/                  # Local HID/BLE daemon + macOS CWS Proxy + testnet host catalog
 ├── packages/
-│   ├── contracts/              # Shared types plus derivation/preview/EIP-712 helpers
-│   ├── sdk/                    # createHandler, entropy, QR air-gap policy
-│   ├── ui/                     # Presentation (SigningModal, DeviceCard, LogEditor)
+│   ├── contracts/              # Shared types (SeedSlot, Bip39Language with zh-HK) + derivation/preview/EIP-712
+│   ├── sdk/                    # createHandler, 5-source entropyEngine, vaultCrypto (cws-v3), wordlists, slip39, bip85, proFormats, QR
+│   ├── ui/                     # Precision Bench UI (HardwareDisplay, SegmentedControl, SigningModal, DeviceCard, LogEditor)
 │   ├── protocol-ledger/        # Ledger APDU + BLE framing
 │   ├── protocol-trezor/        # THP (Noise XX + protobuf)
 │   ├── protocol-onekey/        # OneKey V1 + V2
-│   ├── protocol-qr/            # UR / BBQR / PSBT air-gap codecs
-│   └── native-proxy/           # Rust HID gadget used by apps/proxy
+│   ├── protocol-qr/            # UR / BBQR / PSBT / crypto-seed air-gap codecs
+│   └── native-proxy/           # Rust BLE central + HID gadget used by apps/proxy
 └── docs/
     └── ARCHITECTURE.md
 ```
@@ -137,50 +137,38 @@ ysk-cold-wallet-simulator/
 
 This section describes the vault. It does not make a seed safe. **Seeds are not absolutely safe.** There is no secure element. The public statement is [`docs/security.md`](security.md).
 
-### Entropy source
+### Entropy engine & seed codecs
 
-```ts
-import * as Crypto from 'expo-crypto';
-import { entropyToMnemonic } from '@scure/bip39';
-import { wordlist } from '@scure/bip39/wordlists/english';
+New secrets can be generated from two modes in `@cws/sdk` (`entropyEngine.ts`, `customEntropy.ts`, `wordlists.ts`, `slip39.ts`, `bip85.ts`, `proFormats.ts`):
 
-// 16 bytes = 12 words, 32 bytes = 24 words. Shown for transcription. Not stored as text.
-const entropy = await Crypto.getRandomBytesAsync(wordCount === 12 ? 16 : 32);
-const mnemonic = entropyToMnemonic(entropy, wordlist);
-```
+1. **5-Source Hybrid Pool (`MultiSourceEntropySession`)**:
+   - Pre-commits primary OS TRNG (`expo-crypto.getRandomBytesAsync` — iOS `SecRandomCopyBytes` / Android `SecureRandom`) via `SHA-256(osPrimary)` before user interaction, then mixes optional physical sources (2D chaos touch coordinates & micro-timing deltas, 100Hz MEMS accelerometer/gyroscope thermal noise, CMOS camera frame shot-noise) and secondary OS TRNG through `HKDF-SHA512` + NIST SP 800-90A `HMAC-DRBG`, gated by NIST SP 800-90B continuous health checks (Repetition Count Test, Adaptive Proportion Test, Shannon bit-balance, block uniqueness).
+2. **Verifiable Manual Entropy & Pro Import/Derive Codecs**:
+   - Base-6 dice, deterministic Coldcard `dice-sha256` (with CLI `shasum -a 256` verification instructions), coin flips, 52-card draws, binary bits, and hex entropy, with pattern/bias warnings.
+   - 10-language BIP-39 (`en`, `zh-HK`, `zh-CN`, `ja`, `ko`, `es`, `fr`, `it`, `pt`, `cs`), 4-letter prefix expansion, final-word checksum calculator, 128/256-bit and Multi-Group Super-Shamir SLIP-39, BIP-85 deterministic child derivation, `SeedQR` / `CompactSeedQR` / `ur:crypto-seed` optical codecs, steel punch-plate indices (1–2048), raw BIP-32 hex seeds, and read-only `xprv`/`zprv` inspection.
 
-- `expo-crypto.getRandomBytesAsync` uses Android `SecureRandom` and iOS `SecRandomCopyBytes`.
-- Do not use `Math.random`, a `crypto.getRandomValues` polyfill that falls back to an insecure source, or a WASM RNG that has been observed to return zeros on Android after the first call.
-- Validate with `@scure/bip39`.
+- Never use `Math.random`, an insecure `crypto.getRandomValues` fallback, or an unverified WASM RNG.
+- BIP-32 seed derivation from BIP-39 entropy (`entropyToBip32SeedZeroized`) streams normalized UTF-8 word bytes into `PBKDF2-HMAC-SHA512` and zeroizes temporary buffers without allocating persistent mnemonic JS strings during signing.
+- Mnemonics and SLIP-39 shares are never written to the clipboard, and secret QR codes render as direct view matrices (`QrMatrix.tsx`) rather than cached `<Image>` files.
 
-The vault stores entropy, or the SLIP-39 secret. It does not write the mnemonic to the clipboard. The word grid does not offer a copy button.
+### Storage (`cws-v3` `AES-256-GCM-SIV` & Two-Phase Lossless Migration)
 
-### Storage
+Vault secrets (`entropy` and optional SLIP-39 `shares`) are sealed via `sealAndVerifySlotSecret` in `packages/sdk/src/vaultCrypto.ts` before reaching `expo-secure-store`:
 
-Use `expo-secure-store` with `WHEN_UNLOCKED_THIS_DEVICE_ONLY`. The web build refuses to store entropy (`saveSlot` throws).
-
-```ts
-await SecureStore.setItemAsync(key, base64Entropy, {
-  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-});
-```
-
-`requireAuthentication` is not set on the entropy item. The Expo API would prompt on every read, and the app reads entropy while a host lists accounts. That prompt breaks account listing and fails under iPhone Mirroring. After the device is unlocked, the process can read the item without a fresh biometric. Release builds still ask the OS authenticator before reveal, import, save, sign, and seed export. That check is in the application, not a keychain access-control list. A debug build skips the reveal prompt. Sign and seed export on a debug build follow the Settings toggle.
-
-- Android may wrap the app storage key in a hardware-backed keystore when the device has one. That is not a secure element, and it does not make the seed absolutely safe.
-- iOS uses the keychain with device-unlocked accessibility. iOS does not black a live screenshot.
-- A passphrase is not persisted. `SecretSession` keeps the derived seed in RAM. Host-supplied Trezor passphrases must surface on the signing chip (`passphraseSource: 'host'`) and must not silently override a device-applied seed.
-- `crypto-seed` QR export requires `SigningModal` (`kind: 'export-seed'`). xpub / hdkey export may stay silent, matching GET_ADDRESS P1=0.
+- **Envelope (`cws-v3:`)**: RFC 8452 `AES-256-GCM-SIV` (nonce-misuse resistant AEAD) keyed by per-write `HKDF-SHA512(kek32 || optional pinKey32, nonce12, "cws-vault-slot-v3|<slotId>|<purpose>")`, with `slotId`, `purpose`, and PIN state bound in AEAD `AAD` and verified via in-memory round-trip decryption before write.
+- **Keychain / Keystore flags**: `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, plus `requireAuthentication: true` on release builds (`keychainRequiresAuthentication(isDevBuild())`). The first successful read caches a `Uint8Array` copy in process RAM until `lockVaultMemory()` zeroizes (`buf.fill(0)`) and clears all cached entropy, KEK, and PIN keys. Web builds refuse to store secrets.
+- **Lossless Auto-Migration (`v1` / `cws-v2:` → `cws-v3:`)**: `openSlotSecret` retains permanent backwards compatibility with legacy `v1` (Base64 entropy / JSON shares) and `cws-v2:` (`AES-256-GCM`). On read (and silent post-unlock scan), legacy items write verified `cws-v3:` ciphertext to an encrypted recovery journal (`cws.mig.<purpose>.<id>`) before updating the primary key, self-healing automatically if an OS `delete + add` write is interrupted. `ensureKek32` never overwrites `KEK_KEY` on transient Keystore errors.
+- **Portable Backups (`.cwsvault`)**: Password-encrypted (`PBKDF2-SHA512` + `AES-256-GCM-SIV`, backwards compatible with v1 `AES-256-GCM`).
+- **Passphrase & QR Seed Export**: Session passphrases stay in `SecretSession` RAM only and surface `passphraseSource: 'host'` when supplied by a Trezor host. `crypto-seed` QR export encodes raw 16–32B BIP-39 entropy and requires `SigningModal` (`kind: 'export-seed'`).
 
 ### Multiple Seeds
 
-Each seed is a slot:
-- `id` (UUID)
-- `label` (user-defined)
-- `brand` + `model` (for UI)
-- `wordCount` (12 or 24)
-- `createdAt`
-- Entropy, or the SLIP-39 secret, in SecureStore under a unique key
+Each seed is a `SeedSlot`:
+- `id` (UUID), `label`, `brand` + `modelId`
+- `backup` (`'bip39' | 'slip39' | 'raw-seed'`), `wordCount`, `wordlist` (`Bip39Language`, using `'zh-HK'` for Traditional Chinese)
+- `xfp` (8-hex BIP-32 master fingerprint), `vaultEnvelope` (`1 | 2 | 3`)
+- `createdAt`, optional per-slot `paths`
+- Sealed entropy and optional SLIP-39 shares in `SecureStore` under slot-scoped keys
 
 ---
 
@@ -191,9 +179,9 @@ This repo has **no associated domain**, so full WebAuthn passkeys are not used. 
 **Flow:**
 
 1. Disclaimer, then Unlock.
-2. Release: OS biometric / passcode. Success unlocks a session (`autoLockMinutes`, default 15).
-3. Debug builds skip the OS unlock prompt, Android `FLAG_SECURE`, and the new-seed verify quiz. Release builds keep all three.
-4. Session expiry returns to `/unlock`. Passphrase overlay is wiped with `SecretSession`.
+2. Release: OS biometric / passcode, followed by Custom Vault PIN on `/unlock` when a Vault PIN is configured (`hasVaultPin()`). Success arms the wall-clock idle timer (`autoLockMinutes`, default 15, re-checked on foreground wake and optionally locked immediately on background).
+3. Debug builds skip the OS unlock prompt, Android `FLAG_SECURE`, and the new-seed verify quiz. Release builds keep all three, and root `_layout.tsx` renders an opaque `PrivacyCurtain` when leaving active foreground state.
+4. Session expiry or manual lock returns to `/unlock` and calls `lockVaultMemory()` + `SecretSession.wipe()` to zeroize all in-RAM byte buffers.
 
 Unlock uses the OS authenticator. It is not a resident passkey.
 
@@ -276,5 +264,5 @@ The security statement for readers is `docs/security.md`. In short: seeds are no
 
 ---
 
-**Document version:** 1.1.9 (build 15)  
-**Date:** 2026-10-31
+**Document version:** 1.2.1 (build 20)  
+**Date:** 2026-12-05
