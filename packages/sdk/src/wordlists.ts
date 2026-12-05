@@ -8,13 +8,13 @@ import { wordlist as ko } from '@scure/bip39/wordlists/korean';
 import { wordlist as pt } from '@scure/bip39/wordlists/portuguese';
 import { wordlist as zhCN } from '@scure/bip39/wordlists/simplified-chinese';
 import { wordlist as es } from '@scure/bip39/wordlists/spanish';
-import { wordlist as zhTW } from '@scure/bip39/wordlists/traditional-chinese';
+import { wordlist as zhHK } from '@scure/bip39/wordlists/traditional-chinese';
 import { sha256 } from '@noble/hashes/sha2';
 import { entropyByteLength, isBip39WordCount, type Bip39WordCount } from './entropy';
 
 export type Bip39WordlistId =
   | 'en'
-  | 'zh-TW'
+  | 'zh-HK'
   | 'zh-CN'
   | 'ja'
   | 'ko'
@@ -34,7 +34,7 @@ export type Bip39WordlistMeta = {
 
 export const BIP39_WORDLISTS: Record<Bip39WordlistId, Bip39WordlistMeta> = {
   en: { id: 'en', label: 'English', bip85Code: 0, latinFourCharUnique: true, words: en },
-  'zh-TW': { id: 'zh-TW', label: '繁體中文', bip85Code: 5, latinFourCharUnique: false, words: zhTW },
+  'zh-HK': { id: 'zh-HK', label: '繁體中文（香港）', bip85Code: 5, latinFourCharUnique: false, words: zhHK },
   'zh-CN': { id: 'zh-CN', label: '简体中文', bip85Code: 4, latinFourCharUnique: false, words: zhCN },
   ja: { id: 'ja', label: '日本語', bip85Code: 1, latinFourCharUnique: false, words: ja },
   ko: { id: 'ko', label: '한국어', bip85Code: 2, latinFourCharUnique: false, words: ko },
@@ -47,7 +47,7 @@ export const BIP39_WORDLISTS: Record<Bip39WordlistId, Bip39WordlistMeta> = {
 
 export const BIP39_WORDLIST_IDS: Bip39WordlistId[] = [
   'en',
-  'zh-TW',
+  'zh-HK',
   'zh-CN',
   'ja',
   'ko',

@@ -59,7 +59,18 @@ import { setFaceIdEnabled, unlock as requestUnlock } from '../passkeys';
 import { SecretSession } from '../seeds/secretSession';
 import { createIdleLockSession, minutesToIdleMs } from './idleLock';
 import { WalletPrepTimeoutError, runWalletPrep, yieldOverlayPaint } from './walletPrep';
-import { listSlots, loadEntropy, lockVaultMemory, setVaultAuthPrompt, updateSlotMeta, wipeAllSlots } from '../seeds/vault';
+import {
+  hasVaultPin,
+  isVaultPinUnlocked,
+  listSlots,
+  loadEntropy,
+  lockVaultMemory,
+  migrateLegacyVaultSlots,
+  setVaultAuthPrompt,
+  unlockVaultPin,
+  updateSlotMeta,
+  wipeAllSlots,
+} from '../seeds/vault';
 import {
   DEFAULT_SETTINGS,
   clearCatalogOverlay,
@@ -106,6 +117,8 @@ type AppStateValue = {
   catalog: readonly LedgerInstalledApp[];
   catalogModelId: string | null;
   unlock: () => Promise<boolean>;
+  vaultPinPending: boolean;
+  unlockWithVaultPin: (pin: string) => Promise<boolean>;
   lock: () => void;
   selectModel: (model: DeviceModel) => void;
   selectSeed: (slot: SeedSlot | null) => void;
@@ -140,6 +153,7 @@ const AppStateContext = createContext<AppStateValue | null>(null);
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [unlockedUntil, setUnlockedUntil] = useState<number | null>(null);
+  const [vaultPinPending, setVaultPinPending] = useState(false);
   const [model, setModel] = useState<DeviceModel | null>(() => getModel('nano-x') ?? null);
   const [seed, setSeed] = useState<SeedSlot | null>(null);
   const [advertising, setAdvertising] = useState(false);
@@ -400,9 +414,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     try {
       const ok = await requestUnlock(translate(settingsRef.current.language, 'unlock.prompt'));
       if (ok) {
+        if ((await hasVaultPin()) && !isVaultPinUnlocked()) {
+          setVaultPinPending(true);
+          setError(null);
+          return false;
+        }
+        setVaultPinPending(false);
         const deadline = idleRef.current?.start(minutesToIdleMs(settingsRef.current.autoLockMinutes)) ?? null;
         setUnlockedUntil(deadline);
         setError(null);
+        void migrateLegacyVaultSlots({ silentOnly: true }).catch(() => undefined);
       }
       return ok;
     } catch (err) {
@@ -410,6 +431,25 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       return false;
     } finally {
       osAuthActiveRef.current = false;
+    }
+  }, []);
+
+  const unlockWithVaultPin = useCallback(async (pin: string) => {
+    try {
+      const ok = await unlockVaultPin(pin.trim());
+      if (!ok) {
+        setError(translate(settingsRef.current.language, 'errors.vaultPinInvalid'));
+        return false;
+      }
+      setVaultPinPending(false);
+      const deadline = idleRef.current?.start(minutesToIdleMs(settingsRef.current.autoLockMinutes)) ?? null;
+      setUnlockedUntil(deadline);
+      setError(null);
+      void migrateLegacyVaultSlots({ silentOnly: true }).catch(() => undefined);
+      return true;
+    } catch (err) {
+      setError(translate(settingsRef.current.language, err instanceof Error ? err.message : 'errors.vaultPinInvalid'));
+      return false;
     }
   }, []);
 
@@ -455,6 +495,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     void stopSimulation();
     lockVaultMemory();
     publicReadBatchRef.current.reset();
+    setVaultPinPending(false);
     setError(null);
     setUnlockedUntil(null);
   }, [stopSimulation]);
@@ -547,6 +588,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setCatalog([...ledgerCatalog()]);
     clearLogEntries();
     setDisclaimerAccepted(false);
+    setVaultPinPending(false);
     setError(null);
     idleRef.current?.stop();
     setUnlockedUntil(null);
@@ -915,6 +957,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       catalog,
       catalogModelId,
       unlock,
+      vaultPinPending,
+      unlockWithVaultPin,
       lock,
       selectModel: setModel,
       selectSeed,
@@ -984,6 +1028,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       stopSimulation,
       toast,
       unlock,
+      vaultPinPending,
+      unlockWithVaultPin,
       updateLedgerCatalog,
       selectLedgerAppVersion,
       unlockedUntil,

@@ -1,3 +1,5 @@
+import type { VaultSecretPurpose } from '@cws/sdk';
+
 /** expo-secure-store only accepts alphanumeric keys plus `.`, `-`, and `_`. */
 export function secureStoreKey(...parts: string[]): string {
   const key = parts
@@ -21,4 +23,8 @@ export function entropyKey(id: string): string {
 
 export function sharesKey(id: string): string {
   return secureStoreKey('cws', 'shares', id);
+}
+
+export function migrationJournalKey(purpose: VaultSecretPurpose, id: string): string {
+  return secureStoreKey('cws', 'mig', purpose, id);
 }

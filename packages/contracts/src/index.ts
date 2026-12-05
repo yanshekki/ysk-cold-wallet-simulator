@@ -21,7 +21,7 @@ export type BackupKind = 'bip39' | 'slip39' | 'raw-seed';
 
 export type Bip39Language =
   | 'en'
-  | 'zh-TW'
+  | 'zh-HK'
   | 'zh-CN'
   | 'ja'
   | 'ko'
@@ -42,7 +42,7 @@ export interface SeedSlot {
   wordCount: WordCount;
   wordlist?: Bip39Language;
   xfp?: string;
-  vaultEnvelope?: number;
+  vaultEnvelope?: 1 | 2 | 3;
   shares?: { threshold: number; count: number; groupThreshold?: number; groups?: Array<[number, number]>; extendable?: boolean };
   createdAt: number;
   color?: string;

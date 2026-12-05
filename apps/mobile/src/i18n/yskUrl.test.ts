@@ -13,8 +13,8 @@ describe('locale-aware ysk.hk URLs', () => {
   it('treats zh-HK and other zh* tags as Chinese UI', () => {
     expect(isChineseUiLanguage('zh-HK')).toBe(true);
     expect(isChineseUiLanguage('zh')).toBe(true);
-    expect(isChineseUiLanguage('zh-CN')).toBe(true);
-    expect(isChineseUiLanguage('zh_TW')).toBe(true);
+    expect(isChineseUiLanguage('zh_HK')).toBe(true);
+    expect(isChineseUiLanguage('zh-Hant-HK')).toBe(true);
     expect(isChineseUiLanguage('en')).toBe(false);
     expect(isChineseUiLanguage('ja')).toBe(false);
   });

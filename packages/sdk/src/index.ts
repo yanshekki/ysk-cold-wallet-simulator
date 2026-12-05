@@ -88,14 +88,19 @@ export {
 export {
   base64ToBytes,
   bytesToBase64,
+  constantTimeEqual,
   deriveVaultPinKey,
+  detectEnvelopeVersion,
   exportEncryptedVaultBundle,
   importEncryptedVaultBundle,
+  isCurrentEnvelope,
   isSealedEnvelope,
   openSlotSecret,
+  sealAndVerifySlotSecret,
   sealSlotSecret,
   type EncryptedVaultBundle,
   type PortableVaultEntry,
+  type VaultEnvelopeVersion,
   type VaultSecretPurpose,
 } from './vaultCrypto';
 

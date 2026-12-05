@@ -88,8 +88,8 @@ describe('proxy i18n copy', () => {
   it('prefers stored language, then navigator, then English', () => {
     expect(loadI18n('fr-FR', 'ja').loadLang()).toBe('ja');
     expect(loadI18n('zh-HK').loadLang()).toBe('zh-HK');
-    expect(loadI18n('zh-TW').loadLang()).toBe('zh-HK');
-    expect(loadI18n('zh-CN').loadLang()).toBe('zh-HK');
+    expect(loadI18n('zh-Hant-HK').loadLang()).toBe('zh-HK');
+    expect(loadI18n('zh').loadLang()).toBe('zh-HK');
     expect(loadI18n('es-MX').loadLang()).toBe('es');
     expect(loadI18n('pt-BR').loadLang()).toBe('pt');
     expect(loadI18n('ar-SA').loadLang()).toBe('ar');

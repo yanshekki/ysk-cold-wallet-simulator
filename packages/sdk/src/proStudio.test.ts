@@ -23,10 +23,13 @@ import {
 import { exportQrAccountWithPolicy } from './qr';
 import { entropyToBip32SeedZeroized, masterFingerprintHex, toBip32Seed } from './seed';
 import {
+  bytesToBase64,
   deriveVaultPinKey,
+  detectEnvelopeVersion,
   exportEncryptedVaultBundle,
   importEncryptedVaultBundle,
   openSlotSecret,
+  sealAndVerifySlotSecret,
   sealSlotSecret,
 } from './vaultCrypto';
 import { analyzeSlip39Recovery, combineSlip39, decodeSlip39ShareHeader, generateSlip39 } from './slip39';
@@ -134,7 +137,7 @@ describe('Zero-string BIP39 derivation, SLIP-39 non-aliasing, Multi-Lang, BIP-85
 
   it('supports all 10 BIP39 wordlists, 4-char fast prefix, Checksum Picker, and Punch-Plate indices', () => {
     const ent = new Uint8Array(16).fill(0x42);
-    for (const lang of ['en', 'zh-TW', 'ja', 'ko', 'es', 'fr'] as const) {
+    for (const lang of ['en', 'zh-HK', 'ja', 'ko', 'es', 'fr'] as const) {
       const phrase = mnemonicFromEntropyLocalized(ent, lang);
       expect(detectBip39Wordlist(phrase)).toBe(lang);
       const parsed = parseLocalizedBip39Mnemonic(phrase);
@@ -207,7 +210,7 @@ describe('Zero-string BIP39 derivation, SLIP-39 non-aliasing, Multi-Lang, BIP-85
       'install scatter logic circle pencil average fall shoe quantum disease suspect usage';
     const masterSeed = mnemonicToSeedSync(masterMnemonic);
     const child0 = deriveBip85Bip39(masterSeed, { wordCount: 12, index: 0, wordlist: 'en' });
-    const child1 = deriveBip85Bip39(masterSeed, { wordCount: 24, index: 1, wordlist: 'zh-TW' });
+    const child1 = deriveBip85Bip39(masterSeed, { wordCount: 24, index: 1, wordlist: 'zh-HK' });
     expect(child0.path).toBe("m/83696968'/39'/0'/12'/0'");
     expect(child0.mnemonic.split(' ')).toHaveLength(12);
     expect(child1.path).toBe("m/83696968'/39'/5'/24'/1'");
@@ -253,43 +256,106 @@ describe('Zero-string BIP39 derivation, SLIP-39 non-aliasing, Multi-Lang, BIP-85
     expect(DEV_TEST_VECTORS.length).toBeGreaterThanOrEqual(5);
   });
 
-  it('seals & opens AES-256-GCM vault envelopes, enforces AAD/PIN binding, exports .cwsvault, and matches multilingual BIP-39 PBKDF2', () => {
+  it('seals & opens cws-v3 AES-256-GCM-SIV envelopes, preserves v1/v2 compatibility, handles unaligned buffers, and exports .cwsvault v2/v1', () => {
     const ent16 = Uint8Array.from({ length: 16 }, (_, i) => (i * 13 + 7) & 0xff);
-    for (const lang of ['zh-TW', 'ja', 'es', 'fr'] as const) {
+    for (const lang of ['zh-HK', 'ja', 'es', 'fr'] as const) {
       const phrase = mnemonicFromEntropyLocalized(ent16, lang);
       const expected = mnemonicToSeedSync(phrase, 'passphrase');
       const actual = entropyToBip32SeedZeroized(ent16, 'passphrase', lang);
       expect(Array.from(actual)).toEqual(Array.from(expected));
     }
 
-    const kek32 = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
-    const nonce12 = Uint8Array.from({ length: 12 }, (_, i) => i + 9);
+    // Odd-byte-offset subarrays to verify Hermes Uint32Array alignment safety
+    const backing = new Uint8Array(64).fill(0x5a);
+    backing.set(Uint8Array.from({ length: 32 }, (_, i) => i + 1), 1);
+    const kek32 = backing.subarray(1, 33);
+    const nonceBacking = new Uint8Array(20);
+    nonceBacking.set(Uint8Array.from({ length: 12 }, (_, i) => i + 9), 3);
+    const nonce12 = nonceBacking.subarray(3, 15);
+    const plainBacking = new Uint8Array(24);
+    plainBacking.set(ent16, 1);
+    const unalignedPlain = plainBacking.subarray(1, 17);
+
     const { key32: pinKey } = deriveVaultPinKey('849201', new Uint8Array(16).fill(5), 10_000);
-    const sealed = sealSlotSecret({
+    const sealedV3 = sealAndVerifySlotSecret({
       kek32,
       nonce12,
       slotId: 'slot-1',
       purpose: 'entropy',
-      plaintext: ent16,
+      plaintext: unalignedPlain,
       pinKey32: pinKey,
     });
-    expect(sealed.startsWith('cws-v2:')).toBe(true);
+    expect(sealedV3.startsWith('cws-v3:')).toBe(true);
+    expect(detectEnvelopeVersion(sealedV3)).toBe(3);
+
+    // Nonce-misuse resistance: repeating identical nonce12 with different plaintexts remains deterministic & safe
+    const otherPlain = Uint8Array.from({ length: 16 }, (_, i) => 255 - i);
+    const sealedRepeatedNonce = sealAndVerifySlotSecret({
+      kek32,
+      nonce12,
+      slotId: 'slot-1',
+      purpose: 'entropy',
+      plaintext: otherPlain,
+      pinKey32: pinKey,
+    });
+    expect(
+      Array.from(
+        openSlotSecret({
+          kek32,
+          envelope: sealedRepeatedNonce,
+          slotId: 'slot-1',
+          purpose: 'entropy',
+          pinKey32: pinKey,
+        }),
+      ),
+    ).toEqual(Array.from(otherPlain));
+
     // Reject wrong slotId (AAD mismatch) or missing PIN
     expect(() =>
-      openSlotSecret({ kek32, envelope: sealed, slotId: 'slot-2', purpose: 'entropy', pinKey32: pinKey }),
+      openSlotSecret({ kek32, envelope: sealedV3, slotId: 'slot-2', purpose: 'entropy', pinKey32: pinKey }),
     ).toThrow();
     expect(() =>
-      openSlotSecret({ kek32, envelope: sealed, slotId: 'slot-1', purpose: 'entropy' }),
+      openSlotSecret({ kek32, envelope: sealedV3, slotId: 'slot-1', purpose: 'entropy' }),
     ).toThrow();
-    const opened = openSlotSecret({
+    const openedV3 = openSlotSecret({
       kek32,
-      envelope: sealed,
+      envelope: sealedV3,
       slotId: 'slot-1',
       purpose: 'entropy',
       pinKey32: pinKey,
     });
-    expect(Array.from(opened)).toEqual(Array.from(ent16));
+    expect(Array.from(openedV3)).toEqual(Array.from(ent16));
 
+    // Legacy v2 (AES-256-GCM) backwards compatibility
+    const sealedV2 = sealSlotSecret({
+      kek32,
+      nonce12,
+      slotId: 'slot-legacy-v2',
+      purpose: 'entropy',
+      plaintext: ent16,
+      version: 2,
+    });
+    expect(sealedV2.startsWith('cws-v2:')).toBe(true);
+    expect(detectEnvelopeVersion(sealedV2)).toBe(2);
+    expect(
+      Array.from(openSlotSecret({ kek32, envelope: sealedV2, slotId: 'slot-legacy-v2', purpose: 'entropy' })),
+    ).toEqual(Array.from(ent16));
+
+    // Legacy v1 (unsealed base64 entropy + raw JSON shares) backwards compatibility
+    const v1Entropy = bytesToBase64(ent16);
+    expect(detectEnvelopeVersion(v1Entropy)).toBe(1);
+    expect(
+      Array.from(openSlotSecret({ kek32: null, envelope: v1Entropy, slotId: 'slot-v1', purpose: 'entropy' })),
+    ).toEqual(Array.from(ent16));
+
+    const v1Shares = JSON.stringify(['academic acid beard', 'academic leaf pistol']);
+    expect(
+      new TextDecoder().decode(
+        openSlotSecret({ kek32: null, envelope: v1Shares, slotId: 'slot-v1', purpose: 'shares' }),
+      ),
+    ).toBe(v1Shares);
+
+    // Portable .cwsvault v2 (AES-256-GCM-SIV) roundtrip
     const bundle = exportEncryptedVaultBundle({
       entries: [
         {
@@ -309,6 +375,8 @@ describe('Zero-string BIP39 derivation, SLIP-39 non-aliasing, Multi-Lang, BIP-85
       nonce12: new Uint8Array(12).fill(4),
       iterations: 10_000,
     });
+    expect(JSON.parse(bundle).cwsVault).toBe(2);
+    expect(JSON.parse(bundle).cipher).toBe('aes-256-gcm-siv');
     expect(() => importEncryptedVaultBundle(bundle, 'wrong-password')).toThrow();
     const restored = importEncryptedVaultBundle(bundle, 'correct-horse-battery');
     expect(restored).toHaveLength(1);

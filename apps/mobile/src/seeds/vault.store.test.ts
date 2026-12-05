@@ -52,13 +52,17 @@ describe('vault SecureStore options', () => {
     });
     lockVaultMemory();
     getItemAsync.mockClear();
-    getItemAsync.mockResolvedValue('AAAAAAAAAAAAAAAAAAAAAA==');
+    getItemAsync.mockImplementation(async (key: string) =>
+      key === entropyKey(SLOT.id) ? 'AAAAAAAAAAAAAAAAAAAAAA==' : null,
+    );
     await loadEntropy(SLOT.id);
     await loadEntropy(SLOT.id);
-    expect(getItemAsync).toHaveBeenCalledTimes(1);
-    expect(getItemAsync.mock.calls[0]?.[1]).toMatchObject({ requireAuthentication: true });
+    const entropyReadsFirst = getItemAsync.mock.calls.filter((call) => call[0] === entropyKey(SLOT.id));
+    expect(entropyReadsFirst).toHaveLength(1);
+    expect(entropyReadsFirst[0]?.[1]).toMatchObject({ requireAuthentication: true });
     await loadEntropy(SLOT.id, true);
-    expect(getItemAsync).toHaveBeenCalledTimes(2);
+    const entropyReadsSecond = getItemAsync.mock.calls.filter((call) => call[0] === entropyKey(SLOT.id));
+    expect(entropyReadsSecond).toHaveLength(2);
   });
 
   it('refuses to write entropy on web', async () => {

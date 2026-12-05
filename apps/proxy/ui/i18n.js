@@ -827,7 +827,7 @@ function loadLang() {
     return stored;
   }
   const nav = (navigator.language || '').toLowerCase();
-  if (nav === 'zh-hk' || nav === 'zh-tw' || nav.startsWith('zh')) {
+  if (nav.startsWith('zh')) {
     return 'zh-HK';
   }
   const short = nav.split('-')[0];
