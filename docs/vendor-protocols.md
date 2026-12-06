@@ -1,6 +1,6 @@
 # Trezor, OneKey, and QR wire notes
 
-Maintainer wire notes through the 1.2.1 (build 20) tree. They are not a product guarantee. Seeds are not absolutely safe.
+Maintainer wire notes through the 1.3.0 (build 21) tree. They are not a product guarantee. Seeds are not absolutely safe.
 
 Research date: 30 Oct 2026. Ledger APDU stages are in [ledger-apdu.md](ledger-apdu.md). The phased backlog for Trezor, OneKey, QR, Proxy, and the remaining Ledger work is [full-vendor-parity-plan.md](full-vendor-parity-plan.md). This note is the diff for the other protocols this tree actually speaks. Seeds are not absolutely safe.
 

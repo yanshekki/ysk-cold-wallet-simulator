@@ -4,7 +4,13 @@ import { DEFAULT_MTU as ONEKEY_MTU } from '@cws/protocol-onekey';
 import { attachLedger } from './adapters/ledger';
 import { attachOneKey } from './adapters/onekey';
 import { ThpClient } from './adapters/thp';
-import { attachTrezor } from './adapters/trezor';
+import { attachTrezor, type TrezorAppLike } from './adapters/trezor';
+import {
+  attachUsbDirect,
+  createUsbTrezorChannel,
+  hasUsbTunnel,
+  type UsbTunnelClient,
+} from './usbTransport';
 import { nearbyDevices, type BleLockRecord, type BleTarget } from './bleLock';
 import type { LogFn } from './log';
 import {
@@ -241,8 +247,12 @@ function attachAdapter(
   ble: BlePort,
   log: LogFn,
   exclusive: ExclusiveLock,
-  thp?: ThpClient,
+  thp?: TrezorAppLike,
+  usbTunnel?: UsbTunnelClient,
 ): AdapterHandle | undefined {
+  if (usbTunnel) {
+    return attachUsbDirect(hid, usbTunnel, log, exclusive);
+  }
   if (model.brand === 'ledger') {
     return attachLedger(hid, ble, LEDGER_MTU, log, model.id, exclusive);
   }
@@ -263,12 +273,16 @@ async function ensureHid(
   options: ProxyOptions,
   holder: HidHolder,
   model: DeviceModel,
+  usbTunnel?: UsbTunnelClient,
 ): Promise<void> {
   if (options.skipHid) {
     return;
   }
   if (holder.hid && sameUsb(holder.model, model)) {
-    if (!holder.adapter && model.brand !== 'trezor') {
+    if (usbTunnel) {
+      holder.adapter?.close();
+      holder.adapter = attachAdapter(model, holder.hid, holder.ble.port, log, holder.exclusive, undefined, usbTunnel);
+    } else if (!holder.adapter && model.brand !== 'trezor') {
       holder.adapter = attachAdapter(model, holder.hid, holder.ble.port, log, holder.exclusive);
     }
     log(
@@ -283,7 +297,7 @@ async function ensureHid(
     try {
       await abortable(signal, holder.hid.switchModel(model));
       holder.model = model;
-      holder.adapter = attachAdapter(model, holder.hid, holder.ble.port, log, holder.exclusive);
+      holder.adapter = attachAdapter(model, holder.hid, holder.ble.port, log, holder.exclusive, undefined, usbTunnel);
       log(
         `hid switch vid=0x${model.usb.vendorId.toString(16)} pid=0x${model.usb.productId.toString(16)}`,
       );
@@ -309,9 +323,9 @@ async function ensureHid(
   try {
     holder.hid = await createHidWithRetry(io, log, signal, model);
     holder.model = model;
-    holder.adapter = attachAdapter(model, holder.hid, holder.ble.port, log, holder.exclusive);
+    holder.adapter = attachAdapter(model, holder.hid, holder.ble.port, log, holder.exclusive, undefined, usbTunnel);
     log(
-      `hid vid=0x${model.usb.vendorId.toString(16)} pid=0x${model.usb.productId.toString(16)} mtu=20`,
+      `hid vid=0x${model.usb.vendorId.toString(16)} pid=0x${model.usb.productId.toString(16)} mtu=${usbTunnel ? 64 : 20}`,
     );
     markHidUp(holder, options, model);
   } catch (error) {
@@ -489,6 +503,7 @@ export async function runProxy(
         const { hit, model, ble } = opened;
         options.bleTarget?.remember({ name: hit.name || hit.id, modelId: model.id });
         const chosen = targetLock(options);
+        const usbTunnel = hasUsbTunnel(ble) ? ble.usbTunnel : undefined;
         status?.patch({
           phoneName: hit.name || hit.id,
           brand: model.brand,
@@ -498,13 +513,14 @@ export async function runProxy(
           serviceUUID: model.serviceUUID,
           vendorId: model.usb.vendorId,
           productId: model.usb.productId,
-          mtu: model.brand === 'onekey' ? ONEKEY_MTU : LEDGER_MTU,
-          openAppName: model.brand === 'ledger' ? 'BOLOS' : null,
+          mtu: usbTunnel ? 64 : model.brand === 'onekey' ? ONEKEY_MTU : LEDGER_MTU,
+          openAppName:
+            model.brand === 'ledger' ? (usbTunnel?.hello.openAppName ?? 'BOLOS') : null,
           locked: Boolean(chosen),
           targetId: chosen?.id ?? hit.id,
           targetName: chosen?.name || hit.name || hit.id,
         });
-        await ensureHid(io, log, signal, options, holder, model);
+        await ensureHid(io, log, signal, options, holder, model, usbTunnel);
         scanned = false;
         await session(io, log, signal, model, hit, options, holder, ble, phantoms);
         const lockAfter = targetLock(options);
@@ -629,7 +645,9 @@ async function session(
   status?.patch({ phase: holder.hid ? 'hid' : 'gatt' });
   let lab: LabHandle | undefined;
   let thp: ThpClient | undefined;
+  let trezorChannel: TrezorAppLike | undefined;
   let bridge: TrezordHandle | undefined;
+  let offUsbApp: (() => void) | undefined;
   let stopped = false;
   const dropLab = () => {
     lab?.close();
@@ -641,6 +659,8 @@ async function session(
       return;
     }
     stopped = true;
+    offUsbApp?.();
+    offUsbApp = undefined;
     dropLab();
     holder.ble.detach();
     thp?.close();
@@ -655,36 +675,58 @@ async function session(
       exclusive: holder.exclusive,
       log,
       adapter: () => holder.adapter,
-      thp,
+      thp: trezorChannel,
     });
     options.labSlot?.set(lab);
   };
+  const syncUsbAttachment = (activeBle: ConnectedBle) => {
+    offUsbApp?.();
+    offUsbApp = undefined;
+    if (!hasUsbTunnel(activeBle)) {
+      return undefined;
+    }
+    const tunnel = activeBle.usbTunnel;
+    offUsbApp = tunnel.onAppChange((openAppName) => {
+      status?.patch({ openAppName });
+    });
+    if (holder.hid) {
+      holder.adapter?.close();
+      holder.adapter = attachUsbDirect(holder.hid, tunnel, log, holder.exclusive);
+    }
+    return tunnel;
+  };
   signal.addEventListener('abort', stopIo, { once: true });
   try {
+    const initialUsb = syncUsbAttachment(ble);
     if (model.brand === 'trezor') {
-      thp = new ThpClient(route.port, log, () => io.askPairingCode());
-      await abortable(signal, thp.start());
-      if (holder.hid && !holder.adapter) {
-        holder.adapter = attachAdapter(
-          model,
-          holder.hid,
-          holder.ble.port,
-          log,
-          holder.exclusive,
-          thp,
-        );
+      if (initialUsb) {
+        trezorChannel = createUsbTrezorChannel(initialUsb, () => holder.adapter);
+      } else {
+        thp = new ThpClient(route.port, log, () => io.askPairingCode());
+        await abortable(signal, thp.start());
+        trezorChannel = thp;
+        if (holder.hid && !holder.adapter) {
+          holder.adapter = attachAdapter(
+            model,
+            holder.hid,
+            holder.ble.port,
+            log,
+            holder.exclusive,
+            thp,
+          );
+        }
       }
     }
     if (options.skipHid) {
-      log('hid skipped (--no-hid). BLE is up; Chrome WebHID will not see a device.');
+      log('hid skipped (--no-hid). Link is up; Chrome WebHID will not see a device.');
       status?.patch({ hid: 'skipped', hidError: null, phase: 'gatt' });
     }
     bindLab(route.port, route.router);
-    if (thp) {
+    if (trezorChannel) {
       try {
         bridge = await abortable(
           signal,
-          startTrezord(thp, model, log, options.trezordPort ?? 21325),
+          startTrezord(trezorChannel, model, log, options.trezordPort ?? 21325),
         );
         status?.patch({ trezord: `http://127.0.0.1:${bridge.port}` });
       } catch (error) {
@@ -756,6 +798,7 @@ async function session(
       ble = next;
       route = routeBle(ble);
       holder.ble.attach(route.port);
+      const reconnectedUsb = syncUsbAttachment(ble);
       log(`gatt ${model.writeCharUUID} ${ble.debugInfo?.() ?? ''}`.trim());
       const chosen = targetLock(options);
       status?.patch({
@@ -767,8 +810,14 @@ async function session(
       });
       if (model.brand === 'trezor') {
         thp?.close();
-        thp = new ThpClient(route.port, log, () => io.askPairingCode());
-        await abortable(signal, thp.start());
+        thp = undefined;
+        if (reconnectedUsb) {
+          trezorChannel = createUsbTrezorChannel(reconnectedUsb, () => holder.adapter);
+        } else {
+          thp = new ThpClient(route.port, log, () => io.askPairingCode());
+          await abortable(signal, thp.start());
+          trezorChannel = thp;
+        }
       }
       bindLab(route.port, route.router);
     }

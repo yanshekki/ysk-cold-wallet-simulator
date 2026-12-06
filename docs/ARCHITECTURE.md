@@ -1,11 +1,11 @@
 # YSK Cold Wallet Simulator — Architecture Document
 
 **Project:** `ysk-cold-wallet-simulator`  
-**Product:** YSK Cold Wallet Simulator (CWS), version 1.2.1 (build 20)  
+**Product:** YSK Cold Wallet Simulator (CWS), version 1.3.0 (build 21)  
 **Publisher:** YSK Limited  
 **Product page:** https://ysk.hk/products/ysk-cold-wallet-simulator  
 **Layout:** Expo TypeScript monorepo  
-**Scope:** The phone acts as a Bluetooth hardware-wallet peripheral for selected Ledger, Trezor, and OneKey models. USB HID is bridged by `apps/proxy` and `packages/native-proxy`. Air-gap QR lives in `packages/protocol-qr`.  
+**Scope:** The phone acts as a Bluetooth or Wired USB (`usbmuxd` / `ADB` `CWSU` port `21326`) hardware-wallet peripheral for selected Ledger, Trezor, and OneKey models. USB HID is bridged by `apps/proxy` and `packages/native-proxy`. Air-gap QR lives in `packages/protocol-qr`.  
 **Platforms:** Android and iOS on a physical phone. Simulators and Expo Go cannot advertise BLE. iOS keeps the radio in the foreground.  
 **Protocols:** The handlers speak the vendor formats. They are not brand apps and they are not endorsed by those vendors.
 
@@ -255,7 +255,7 @@ The security statement for readers is `docs/security.md`. In short: seeds are no
 
 - **Proxy Bluetooth lock.** The desktop page lists compatible advertisers and connects only to the phone you pick. The choice is a peripheral id on this computer, not a seed. macOS needs Bluetooth permission for that copy of CWS Proxy. A rotated address or a new OS peripheral id will not match the saved lock. `cws-proxy --no-ui` without a lock file still auto-connects to the highest-ranked advertiser. RSSI is omitted when the stack does not report it.
 - **BLE peripheral requires a physical phone.** Simulators and Expo Go cannot advertise GATT.
-- **USB** is not emulated inside the phone. Desktop wallets that only speak HID use Linux `uhid` (`cws-proxy` from the Ubuntu package `hk.ysk.cws.proxy`, or `yarn proxy`) or the macOS CWS Proxy app. Virtual HID is not implemented on Windows. The gadget forwards to the phone over BLE.
+- **USB** `VID/PID` descriptors are locked by stock iOS (XNU) and stock Android (SELinux), so store apps cannot enumerate as a bare hardware USB HID gadget without host software. Desktop wallets that speak HID use Linux `uhid` (`cws-proxy` from the Ubuntu package `hk.ysk.cws.proxy`, or `yarn proxy`) or the macOS CWS Proxy app, forwarding 64-byte reports to the phone over Wired USB (`usbmuxd` / `ADB`, `docs/wired-usb.md`) or BLE. Virtual HID is not implemented on Windows.
 - **Advertising stays in the foreground.** The Android connected-device foreground service is removed. iOS background modes are not set. Notify MTU stays 20 on iOS.
 - **BLE link is not LE Secure Connections.** A host that speaks the vendor protocol can continue once GATT is up.
 - **Real devices have secure elements.** This build does not. It is a simulator for development and interoperability testing. Do not hold real digital assets with it. Seeds are not absolutely safe.
@@ -264,5 +264,5 @@ The security statement for readers is `docs/security.md`. In short: seeds are no
 
 ---
 
-**Document version:** 1.2.1 (build 20)  
+**Document version:** 1.3.0 (build 21)  
 **Date:** 2026-12-06

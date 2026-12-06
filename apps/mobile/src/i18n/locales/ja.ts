@@ -591,5 +591,16 @@ export const ja: MessageTree = {
     lockOnBg: 'バックグラウンド移行時に自動ロック',
     syncPaths: '全シードに派生パスを適用',
     pathsSynced: 'すべてのシードのパスを更新しました',
+    modeUsb: '有線 USB',
+    usbStartTunnel: '有線 USB を開始',
+    usbStop: 'USB を停止',
+    usbListening: '{{endpoint}} で待機中',
+    usbHintTunnelIos:
+      'Mac または Linux に USB 接続すると、CWS Proxy が usbmuxd (ポート 21326) 経由で自動接続します（Bluetooth 不要）。',
+    usbHintTunnelAndroid:
+      'USB デバッグを有効にして USB 接続すると、CWS Proxy が ADB ポート 21326 を自動転送します。',
+    usbNativeMissing:
+      'CwsUsbGadget モジュールを有効にするにはネイティブビルド (npx expo run:ios / run:android) が必要です。',
+    usbStartFailed: 'USB エミュレーションを開始できませんでした。',
   },
 };

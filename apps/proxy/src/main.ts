@@ -11,11 +11,12 @@ import { createPairingGate } from './pairing';
 import { createSettingsStore, defaultProxySettingsPath } from './proxySettings';
 import { createRuntime } from './runtime';
 import { createStatusBus } from './status';
+import { withUsbDiscovery } from './usbTransport';
 
 const log = createLog();
 
 function usage(): string {
-  return `cws-proxy — USB HID gadget that pipes to the phone over BLE
+  return `cws-proxy — USB HID gadget that pipes to the phone over Wired USB (iOS usbmuxd / Android ADB) or BLE
 
 Usage:
   cws-proxy [--model <id>] [--scan-ms 4000] [--pairing-code 123456] [--trezord-port 21325] [--ui-port 8788] [--no-hid] [--no-ui]
@@ -85,26 +86,29 @@ async function main(): Promise<void> {
   const pairing = createPairingGate();
   const bus = createStatusBus(ready || macSockets, initialSettings.logCap);
   const provided = argValue(argv, '--pairing-code') ?? process.env.CWS_PAIRING_CODE;
-  const io: ProxyIo = {
-    scan: scanBle,
-    openBle,
-    identify: identifyBle,
-    createHid: createVirtualHid,
-    askPairingCode: async () => {
-      if (provided) {
-        return provided;
-      }
-      if (noUi) {
-        return askStdin();
-      }
-      bus.patch({ pairing: true });
-      try {
-        return await pairing.wait(parent.signal);
-      } finally {
-        bus.patch({ pairing: false });
-      }
+  const io: ProxyIo = withUsbDiscovery(
+    {
+      scan: scanBle,
+      openBle,
+      identify: identifyBle,
+      createHid: createVirtualHid,
+      askPairingCode: async () => {
+        if (provided) {
+          return provided;
+        }
+        if (noUi) {
+          return askStdin();
+        }
+        bus.patch({ pairing: true });
+        try {
+          return await pairing.wait(parent.signal);
+        } finally {
+          bus.patch({ pairing: false });
+        }
+      },
     },
-  };
+    log,
+  );
   const bleLockFile = defaultBleLockPath();
   const picker = !noUi || readBleLock(bleLockFile) !== null;
   const effectiveSkipHid = cliNoHid || initialSettings.skipHid;

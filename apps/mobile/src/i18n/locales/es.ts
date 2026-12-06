@@ -591,5 +591,16 @@ export const es: MessageTree = {
     lockOnBg: 'Bloquear en segundo plano',
     syncPaths: 'Aplicar rutas a todas las semillas',
     pathsSynced: 'Rutas sincronizadas',
+    modeUsb: 'USB por cable',
+    usbStartTunnel: 'Iniciar USB por cable',
+    usbStop: 'Detener USB',
+    usbListening: 'Escuchando en {{endpoint}}',
+    usbHintTunnelIos:
+      'Conecte por USB a Mac o Linux. CWS Proxy conecta por usbmuxd (puerto 21326) sin Bluetooth.',
+    usbHintTunnelAndroid:
+      'Conecte por USB con depuración USB activa. CWS Proxy redirige el puerto ADB 21326 automáticamente.',
+    usbNativeMissing:
+      'Recompile la app nativa (npx expo run:ios o run:android) para activar CwsUsbGadget.',
+    usbStartFailed: 'No se pudo iniciar la emulación USB.',
   },
 };

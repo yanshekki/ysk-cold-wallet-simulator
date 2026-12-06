@@ -34,17 +34,25 @@ import type { EthAirgapQr, QrFormatId, QrProfile, QrUrKind } from '@cws/protocol
 import {
   QrAirgapSession,
   createHandler,
+  createUsbDeviceSession,
   exportQrAccountWithPolicy,
   fetchManagerCatalog,
   getModel,
   isSimulatable,
   toBip32Seed,
   type QrScanStatus,
+  type UsbDeviceSession,
 } from '@cws/sdk';
 import { appendLogEntry, clearLogEntries } from './logStore';
 import { bleSignHostGate, centralHasLinkKey } from '../ble/bleSignGate';
 import { startAdvertising } from '../ble/peripheral';
 import type { PeripheralHandle } from '../ble/types';
+import {
+  probeUsbCapabilities,
+  startUsbEmulation,
+  type UsbCapabilities,
+  type UsbPeripheralHandle,
+} from '../usb/usbPeripheral';
 import { BleHostSheet } from '../signing/BleHostSheet';
 import { PUBLIC_READ_BATCH, PUBLIC_READ_BATCH_MS, PublicReadBatch } from '../signing/publicReadBatch';
 import { clearDisclaimerAcceptance, loadDisclaimerAccepted, saveDisclaimerAcceptance } from '../disclaimer/store';
@@ -101,6 +109,9 @@ type AppStateValue = {
   model: DeviceModel | null;
   seed: SeedSlot | null;
   advertising: boolean;
+  usbActive: boolean;
+  usbEndpoint: string;
+  usbCapabilities: UsbCapabilities | null;
   connected: boolean;
   connectedLabel: string;
   currentApp: LedgerApp;
@@ -123,6 +134,7 @@ type AppStateValue = {
   selectModel: (model: DeviceModel) => void;
   selectSeed: (slot: SeedSlot | null) => void;
   startSimulation: () => Promise<void>;
+  startUsbSimulation: () => Promise<void>;
   stopSimulation: () => Promise<void>;
   setApp: (app: LedgerApp) => void;
   applySessionPassphrase: (value: string, options?: { signal?: AbortSignal }) => Promise<boolean>;
@@ -157,6 +169,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [model, setModel] = useState<DeviceModel | null>(() => getModel('nano-x') ?? null);
   const [seed, setSeed] = useState<SeedSlot | null>(null);
   const [advertising, setAdvertising] = useState(false);
+  const [usbActive, setUsbActive] = useState(false);
+  const [usbEndpoint, setUsbEndpoint] = useState('');
+  const [usbCapabilities, setUsbCapabilities] = useState<UsbCapabilities | null>(null);
   const [connected, setConnected] = useState(false);
   const [connectedLabel, setConnectedLabel] = useState('');
   const [currentApp, setCurrentApp] = useState<LedgerApp>('dashboard');
@@ -178,6 +193,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const peripheralRef = useRef<PeripheralHandle | null>(null);
   const handlerRef = useRef<ProtocolHandler | null>(null);
+  const usbHandleRef = useRef<UsbPeripheralHandle | null>(null);
+  const usbSessionRef = useRef<UsbDeviceSession | null>(null);
+  const usbActiveRef = useRef(false);
   const currentAppRef = useRef<LedgerApp>('dashboard');
   const connectedRef = useRef(false);
   const entropyRef = useRef<Uint8Array | null>(null);
@@ -255,6 +273,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     faultCodeRef.current = sw;
     setFaultCodeState(sw);
     handlerRef.current?.setFaultCode?.(sw);
+    usbSessionRef.current?.setFaultCode(sw);
     if (sw !== null) {
       appendAppLog('apdu', `fault inject 0x${sw.toString(16).padStart(4, '0')}`);
     } else {
@@ -315,7 +334,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           if (request.kind === 'address' && publicReadBatchRef.current.take()) {
             return true;
           }
-          if (bleSignHostGate.needsConfirm(request.kind, false)) {
+          if (!usbActiveRef.current && bleSignHostGate.needsConfirm(request.kind, false)) {
             const centralId = bleSignHostGate.currentCentral();
             const linked = await centralHasLinkKey(centralId, async (id) => {
               const ble = await import('munim-bluetooth');
@@ -403,6 +422,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           seedRef.current = resolved;
         }
         setDisclaimerAccepted(await loadDisclaimerAccepted());
+        try {
+          setUsbCapabilities(await probeUsbCapabilities());
+        } catch {
+          // Non-fatal capability probe
+        }
       } finally {
         setHydrated(true);
       }
@@ -456,6 +480,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const stopSimulation = useCallback(async () => {
     await peripheralRef.current?.stop();
     peripheralRef.current = null;
+    await usbHandleRef.current?.stop();
+    usbHandleRef.current = null;
+    usbSessionRef.current?.wipe();
+    usbSessionRef.current = null;
+    usbActiveRef.current = false;
     handlerRef.current?.wipe?.();
     handlerRef.current = null;
     entropyRef.current?.fill(0);
@@ -464,6 +493,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     currentAppRef.current = 'dashboard';
     setCurrentApp('dashboard');
     setAdvertising(false);
+    setUsbActive(false);
+    setUsbEndpoint('');
     setConnected(false);
     setConnectedLabel('');
     if (bleHostResolveRef.current) {
@@ -675,6 +706,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setError(null);
     await peripheralRef.current?.stop();
     peripheralRef.current = null;
+    await usbHandleRef.current?.stop();
+    usbHandleRef.current = null;
+    usbSessionRef.current?.wipe();
+    usbSessionRef.current = null;
+    usbActiveRef.current = false;
+    setUsbActive(false);
+    setUsbEndpoint('');
     handlerRef.current?.wipe?.();
     handlerRef.current = null;
     entropyRef.current?.fill(0);
@@ -760,6 +798,143 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     }
   }, [appendAppLog, appendLog, confirmation, model, patchSettings, selectSeed]);
 
+  const startUsbSimulation = useCallback(
+    async () => {
+      if (!model || !isSimulatable(model)) {
+        throw new Error('errors.advertiseUnsupported');
+      }
+      let active = seedRef.current;
+      if (!active) {
+        const slots = await listSlots();
+        active = resolveDefaultSlot(slots, await loadActiveSlotId());
+        if (active) {
+          selectSeed(active);
+        }
+      }
+      if (!active) {
+        throw new Error('errors.selectSeed');
+      }
+      setError(null);
+      await peripheralRef.current?.stop();
+      peripheralRef.current = null;
+      setAdvertising(false);
+      await usbHandleRef.current?.stop();
+      usbHandleRef.current = null;
+      usbSessionRef.current?.wipe();
+      usbSessionRef.current = null;
+      usbActiveRef.current = false;
+      handlerRef.current?.wipe?.();
+      handlerRef.current = null;
+      entropyRef.current?.fill(0);
+      entropyRef.current = null;
+      secretSession.current.wipe();
+      setSessionPassphraseApplied(false);
+      setPassphraseFingerprint(null);
+
+      try {
+        const entropy = await loadEntropy(active.id);
+        entropyRef.current = entropy;
+        secretSession.current.load(entropy, active.backup ?? 'bip39', active.wordlist ?? 'en');
+        setLoading(translate(settingsRef.current.language, 'common.preparingWallet'));
+        await yieldOverlayPaint();
+        const spawnUsbSession = () => {
+          const currentEntropy = entropyRef.current;
+          const currentSlot = seedRef.current;
+          if (!currentEntropy || !currentSlot) {
+            throw new Error('USB session missing entropy');
+          }
+          const usbSession = createUsbDeviceSession({
+            model,
+            confirmation,
+            slotId: currentSlot.id,
+            entropy: currentEntropy,
+            backup: currentSlot.backup ?? 'bip39',
+            confirmSilentPublic: true,
+            onAppChange: (app) => {
+              currentAppRef.current = app;
+              setCurrentApp(app);
+              appendAppLog('app', `USB OPEN_APP ${app}`);
+            },
+            rng: expoRng,
+            onTrace: (note) => appendAppLog('pair', note),
+          });
+          const seedBytes = secretSession.current.copySeed();
+          if (seedBytes) {
+            usbSession.replaceSeed(seedBytes, secretSession.current.copyIcarusRoot());
+            seedBytes.fill(0);
+          }
+          if (faultCodeRef.current !== null) {
+            usbSession.setFaultCode(faultCodeRef.current);
+          }
+          usbSessionRef.current = usbSession;
+          return usbSession;
+        };
+
+        currentAppRef.current = 'dashboard';
+        setCurrentApp('dashboard');
+        usbActiveRef.current = true;
+        const handle = await startUsbEmulation(
+          model,
+          spawnUsbSession,
+          {
+            onConnected: (label) => {
+              connectedRef.current = true;
+              setConnected(true);
+              setConnectedLabel(label);
+              appendAppLog('ble', `usb connected: ${label}`);
+            },
+            onDisconnected: () => {
+              connectedRef.current = false;
+              publicReadBatchRef.current.reset();
+              if (pendingRef.current) {
+                pendingRef.current.resolve(false);
+                pendingRef.current = null;
+                setPending(null);
+              }
+              setPairingCode(null);
+              setConnected(false);
+              setConnectedLabel('');
+              appendAppLog('ble', 'usb disconnected');
+            },
+            onLog: (entry) => appendLog(entry.direction, entry.hex, entry.note, entry.channel),
+            onError: (message) => {
+              const shown = translate(settingsRef.current.language, message);
+              setError(shown);
+              appendAppLog('error', shown);
+            },
+            onHostSelectApp: (app) => {
+              currentAppRef.current = app;
+              setCurrentApp(app);
+              appendAppLog('app', `USB HOST APP ${app}`);
+            },
+          },
+          {
+            deviceLabel: active.label,
+          },
+        );
+        usbHandleRef.current = handle;
+        setUsbEndpoint(handle.endpointLabel);
+        setUsbActive(true);
+        appendAppLog('ble', `usb tunnel up (${handle.endpointLabel})`);
+      } catch (err) {
+        usbActiveRef.current = false;
+        setUsbActive(false);
+        setUsbEndpoint('');
+        secretSession.current.wipe();
+        (usbSessionRef.current as UsbDeviceSession | null)?.wipe();
+        usbSessionRef.current = null;
+        entropyRef.current?.fill(0);
+        entropyRef.current = null;
+        const message = err instanceof Error ? err.message : 'pro.usbStartFailed';
+        const shown = translate(settingsRef.current.language, message);
+        setError(shown);
+        appendAppLog('error', shown);
+        throw err;
+      }
+    },
+    [appendAppLog, appendLog, confirmation, model, selectSeed],
+  );
+
   const exportQrAccount = useCallback(async (profile: QrProfile, format?: QrFormatId | QrUrKind) => {
     const active = seedRef.current;
     if (!active) {
@@ -824,6 +999,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const setApp = useCallback((app: LedgerApp) => {
     currentAppRef.current = app;
     handlerRef.current?.setApp?.(app);
+    usbSessionRef.current?.setApp(app);
+    void usbHandleRef.current?.notifyAppChange(app);
     setCurrentApp(app);
     appendAppLog('app', `OPEN_APP ${app}`);
   }, [appendAppLog]);
@@ -871,7 +1048,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     }
     const seedBytes = secretSession.current.copySeed();
     if (seedBytes) {
-      handlerRef.current?.replaceSeed?.(seedBytes, secretSession.current.copyIcarusRoot());
+      const icarus = secretSession.current.copyIcarusRoot();
+      handlerRef.current?.replaceSeed?.(seedBytes, icarus);
+      usbSessionRef.current?.replaceSeed(seedBytes, icarus);
       seedBytes.fill(0);
     }
     setSessionPassphraseApplied(secretSession.current.passphraseApplied);
@@ -885,7 +1064,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     secretSession.current.clearPassphrase();
     const seedBytes = secretSession.current.copySeed();
     if (seedBytes) {
-      handlerRef.current?.replaceSeed?.(seedBytes, secretSession.current.copyIcarusRoot());
+      const icarus = secretSession.current.copyIcarusRoot();
+      handlerRef.current?.replaceSeed?.(seedBytes, icarus);
+      usbSessionRef.current?.replaceSeed(seedBytes, icarus);
       seedBytes.fill(0);
     }
     setSessionPassphraseApplied(false);
@@ -939,6 +1120,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       model,
       seed,
       advertising,
+      usbActive,
+      usbEndpoint,
+      usbCapabilities,
       connected,
       connectedLabel,
       currentApp,
@@ -963,6 +1147,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       selectModel: setModel,
       selectSeed,
       startSimulation,
+      startUsbSimulation,
       stopSimulation,
       setApp,
       applySessionPassphrase,
@@ -988,6 +1173,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [
       acceptDisclaimer,
       advertising,
+      usbActive,
+      usbEndpoint,
+      usbCapabilities,
       clearAllData,
       appendAppLog,
       catalog,
@@ -1025,6 +1213,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       settings,
       showToast,
       startSimulation,
+      startUsbSimulation,
       stopSimulation,
       toast,
       unlock,

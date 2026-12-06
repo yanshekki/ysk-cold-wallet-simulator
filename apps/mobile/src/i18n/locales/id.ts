@@ -591,5 +591,16 @@ export const id: MessageTree = {
     lockOnBg: 'Kunci otomatis di latar belakang',
     syncPaths: 'Terapkan jalur ke semua benih',
     pathsSynced: 'Jalur diperbarui di semua benih',
+    modeUsb: 'USB Kabel',
+    usbStartTunnel: 'Mulai USB Kabel',
+    usbStop: 'Hentikan USB',
+    usbListening: 'Mendengarkan di {{endpoint}}',
+    usbHintTunnelIos:
+      'Hubungkan via USB ke Mac atau Linux. CWS Proxy terhubung otomatis lewat usbmuxd (port 21326) tanpa Bluetooth.',
+    usbHintTunnelAndroid:
+      'Hubungkan via USB dengan debugging USB aktif. CWS Proxy meneruskan port ADB 21326 secara otomatis.',
+    usbNativeMissing:
+      'Bangun ulang aplikasi native (npx expo run:ios atau run:android) untuk mengaktifkan modul CwsUsbGadget.',
+    usbStartFailed: 'Emulasi USB gagal dimulai.',
   },
 };

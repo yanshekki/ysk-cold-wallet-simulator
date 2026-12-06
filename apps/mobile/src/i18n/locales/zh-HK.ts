@@ -590,5 +590,16 @@ export const zhHK: MessageTree = {
     lockOnBg: '退至背景時自動鎖定',
     syncPaths: '套用路徑至所有已存種子',
     pathsSynced: '已同步所有種子的衍生路徑',
+    modeUsb: 'USB 有線',
+    usbStartTunnel: '啟動有線 USB 模擬',
+    usbStop: '停止 USB 模擬',
+    usbListening: '正在監聽 {{endpoint}}',
+    usbHintTunnelIos:
+      '插上 USB 線至 Mac 或 Linux，CWS Proxy 會經系統內置 usbmuxd（埠 21326）自動連接並掛載虛擬 USB HID，完全免藍牙。',
+    usbHintTunnelAndroid:
+      '插上 USB 線並開啟 USB 偵錯，CWS Proxy 會經 ADB（埠 21326）自動橋接並掛載虛擬 USB HID，完全免藍牙。',
+    usbNativeMissing:
+      '請重新編譯原生應用程式（npx expo run:ios 或 run:android）以啟用 CwsUsbGadget 原生 USB 模組。',
+    usbStartFailed: '無法啟動 USB 模擬。',
   },
 };

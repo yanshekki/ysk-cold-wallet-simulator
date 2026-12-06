@@ -1,8 +1,8 @@
 # Testing record
 
-**Through 1.2.1 (build 20).** [YSK Limited](https://ysk.hk) · [ysk.hk/products/ysk-cold-wallet-simulator](https://ysk.hk/products/ysk-cold-wallet-simulator)
+**Through 1.3.0 (build 21).** [YSK Limited](https://ysk.hk) · [ysk.hk/products/ysk-cold-wallet-simulator](https://ysk.hk/products/ysk-cold-wallet-simulator)
 
-This page records the 1.1.0 (build 6) handset pass and what later automated and packaging passes added through the 1.2.1 (build 20) tree. A green suite is not a certificate that every third-party wallet screen works, and it is not a statement that a seed is safe.
+This page records the 1.1.0 (build 6) handset pass and what later automated and packaging passes added through the 1.3.0 (build 21) tree. A green suite is not a certificate that every third-party wallet screen works, and it is not a statement that a seed is safe.
 
 **Seeds are not absolutely safe.** See [security.md](security.md). The same record in 繁體中文（香港） is below.
 
@@ -10,12 +10,12 @@ This page records the 1.1.0 (build 6) handset pass and what later automated and 
 
 1.1.0 (build 6) publishes the code on main, with this version number, public documentation, and removal of local signing identity from the tree. It does not add a new handset pass of its own. User-reported near.com, Core, Rabby, and app.rhea.finance sessions are listed under Third-party hosts.
 
-## Automated (1.2.1, build 20)
+## Automated (1.3.0, build 21)
 
 - `yarn typecheck` runs `tsc --noEmit` across all 10 workspaces with zero errors.
-- `yarn test` runs all 10 workspace Vitest suites: protocol handlers, QR (`ur:crypto-seed` raw entropy, `SeedQR`/`CompactSeedQR`), `cws-v3` (`AES-256-GCM-SIV`) vault crypto, lossless `v1`/`v2` → `cws-v3` migration and `cws.mig.*` interrupted-write self-healing (`vault.migration.test.ts`), atomic Vault PIN rollback, 5-source NIST SP 800-90B entropy engine, 10-language BIP-39 (`zh-HK`), multi-group SLIP-39, BIP-85, clipboard refusal, secret-screen refcount, sleep/wake idle lock, and the desktop proxy.
-- `yarn workspace @cws/proxy test:e2e` runs 27 Playwright tests against the Precision Bench proxy page across all 10 locales. From `apps/proxy`, the same suite is `yarn test:e2e`.
-- `apps/proxy/linux/check-deb.sh` verifies `amd64` and `arm64` `1.2.1+build20+layout-1` `.deb` archives; `xcodebuild` verifies the macOS `CWS Proxy.app` (`1.2.1` / `20`); `npx expo export --platform ios --platform android` verifies production Hermes `.hbc` bundling on both mobile platforms.
+- `yarn test` runs all 10 workspace Vitest suites: protocol handlers, Wired USB (`CWSU` framing, `createUsbDeviceSession`, `usbmuxd` / `ADB` proxy transport, zero-pairing Trezor USB HID + `trezord`), QR (`ur:crypto-seed` raw entropy, `SeedQR`/`CompactSeedQR`), `cws-v3` (`AES-256-GCM-SIV`) vault crypto, lossless `v1`/`v2` → `cws-v3` migration and `cws.mig.*` interrupted-write self-healing (`vault.migration.test.ts`), atomic Vault PIN rollback, 5-source NIST SP 800-90B entropy engine, 10-language BIP-39 (`zh-HK`), multi-group SLIP-39, BIP-85, clipboard refusal, secret-screen refcount, sleep/wake idle lock, and the desktop proxy.
+- `yarn workspace @cws/proxy test:e2e` runs Playwright tests against the Precision Bench proxy page across all 10 locales. From `apps/proxy`, the same suite is `yarn test:e2e`.
+- `apps/proxy/linux/check-deb.sh` verifies `amd64` and `arm64` `1.3.0+build21+layout-1` `.deb` archives; `xcodebuild` verifies the macOS `CWS Proxy.app` (`1.3.0` / `21`); `npx expo export --platform ios --platform android` verifies production Hermes `.hbc` bundling on both mobile platforms.
 - Maestro YAML under `apps/mobile/.maestro` and `apps/proxy/.maestro` (40 flows, 441 verified `testID`s) drives the phone UI and the proxy shell. Those flows do not advertise BLE. Java must be on `PATH`.
 
 Run the suites on a change that touches protocol or UI. A green run is the regression gate for this repository.
@@ -96,9 +96,9 @@ Classification: host-only KEEP.
 
 ## 繁體中文（香港）
 
-**截至 1.2.1（組建編號 20）。** [YSK Limited](https://ysk.hk) · [ysk.hk/products/ysk-cold-wallet-simulator](https://ysk.hk/products/ysk-cold-wallet-simulator)
+**截至 1.3.0（組建編號 21）。** [YSK Limited](https://ysk.hk) · [ysk.hk/products/ysk-cold-wallet-simulator](https://ysk.hk/products/ysk-cold-wallet-simulator)
 
-本頁記錄 1.1.0（組建編號 6）的實機檢查，以及其後直到 1.2.1（組建編號 20）原始碼樹的自動化與封裝檢查補充。綠色測試套件不是每家第三方錢包畫面都已通過的證明，亦不是種子安全的聲明。
+本頁記錄 1.1.0（組建編號 6）的實機檢查，以及其後直到 1.3.0（組建編號 21）原始碼樹的自動化與封裝檢查補充。綠色測試套件不是每家第三方錢包畫面都已通過的證明，亦不是種子安全的聲明。
 
 **種子並非絕對安全。** 見上文與英文 [security.md](security.md) 的同一頁。
 
@@ -106,12 +106,12 @@ Classification: host-only KEEP.
 
 1.1.0（組建編號 6）把程式發布在 main，連同這個版本號、公開文件，以及從版本庫移除本機簽署身份。它本身沒有另一次實機驗收。使用者報告的 near.com、Core、Rabby 與 app.rhea.finance 會話見〈第三方主機〉。
 
-### 自動測試（1.2.1，組建編號 20）
+### 自動測試（1.3.0，組建編號 21）
 
 - `yarn typecheck` 於全部 10 個工作區執行 `tsc --noEmit` 型別檢查。
-- `yarn test` 運行全部 10 個工作區的 Vitest：協議處理、二維碼（`ur:crypto-seed` 原始熵、`SeedQR`／`CompactSeedQR`）、`cws-v3`（`AES-256-GCM-SIV`）金庫加密、舊版 `v1`／`v2` 無損自動遷移與 `cws.mig.*` 中斷寫入自癒（`vault.migration.test.ts`）、自訂保險庫 PIN 原子回滾、五源 NIST SP 800-90B 隨機數健康檢測、十語系 BIP-39（`zh-HK`）、多群組 SLIP-39、BIP-85、拒絕剪貼簿、秘密畫面計數、休眠喚醒閒置鎖定，以及桌面代理程式。
-- `yarn workspace @cws/proxy test:e2e` 以 Playwright 執行 27 項代理程式介面與 10 種語系測試。在 `apps/proxy` 內，同一套件是 `yarn test:e2e`。
-- `apps/proxy/linux/check-deb.sh` 校驗 `amd64` 與 `arm64` 雙架構 `1.2.1+build20+layout-1` `.deb` 封存；`xcodebuild` 驗證 macOS `CWS Proxy.app`（`1.2.1`／`20`）；`npx expo export --platform ios --platform android` 驗證雙平台正式環境 Hermes `.hbc` 打包。
+- `yarn test` 運行全部 10 個工作區的 Vitest：協議處理、有線 USB（`CWSU` 封裝、`createUsbDeviceSession`、`usbmuxd`／`ADB` 代理傳輸、Trezor 免配對 USB HID 與 `trezord`）、二維碼（`ur:crypto-seed` 原始熵、`SeedQR`／`CompactSeedQR`）、`cws-v3`（`AES-256-GCM-SIV`）金庫加密、舊版 `v1`／`v2` 無損自動遷移與 `cws.mig.*` 中斷寫入自癒（`vault.migration.test.ts`）、自訂保險庫 PIN 原子回滾、五源 NIST SP 800-90B 隨機數健康檢測、十語系 BIP-39（`zh-HK`）、多群組 SLIP-39、BIP-85、拒絕剪貼簿、秘密畫面計數、休眠喚醒閒置鎖定，以及桌面代理程式。
+- `yarn workspace @cws/proxy test:e2e` 以 Playwright 執行代理程式介面與 10 種語系測試。在 `apps/proxy` 內，同一套件是 `yarn test:e2e`。
+- `apps/proxy/linux/check-deb.sh` 校驗 `amd64` 與 `arm64` 雙架構 `1.3.0+build21+layout-1` `.deb` 封存；`xcodebuild` 驗證 macOS `CWS Proxy.app`（`1.3.0`／`21`）；`npx expo export --platform ios --platform android` 驗證雙平台正式環境 Hermes `.hbc` 打包。
 - `apps/mobile/.maestro` 與 `apps/proxy/.maestro` 共 40 個 Maestro 流程（441 個 `testID` 對齊）驅動手機介面與代理程式外殼。這些流程不作藍牙廣播。Java 須在 `PATH`。
 
 改動協議或介面時請跑這些套件。綠色結果是本版本庫的回歸門檻。

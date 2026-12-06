@@ -2,9 +2,9 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Version 1.2.1 (build 20)** · [YSK Limited](https://ysk.hk) · [Product page](https://ysk.hk/products/ysk-cold-wallet-simulator)
+**Version 1.3.0 (build 21)** · [YSK Limited](https://ysk.hk) · [Product page](https://ysk.hk/products/ysk-cold-wallet-simulator)
 
-[Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) · [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) · [APK](https://ysk.hk/downloads/CWS-1.2.1-20.apk)
+[Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) · [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) · [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk)
 
 Prefer Google Play. The APK is a sideload and may require allowing unknown sources. The App Store listing is free, requires iOS 16.4 or later, and is iPhone-focused. This repository does not attach an IPA.
 
@@ -28,13 +28,13 @@ CWS is a simulator. It is not a secure element. Ledger, Trezor, and OneKey do no
 
 ## Downloads
 
-Version 1.2.1 (build 20). It adds the Precision Bench UI with simulated hardware screens, `cws-v3` (`AES-256-GCM-SIV` + `HKDF-SHA512` + `AAD`) vault sealing with two-phase lossless migration from legacy `v1`/`v2` slots, optional Custom Vault PIN and `.cwsvault` encrypted backups, a 5-source conditioned entropy engine (NIST SP 800-90B health checks + Commit-Reveal + `HMAC-DRBG`), 10-language BIP-39 (`zh-HK` for Traditional Chinese), multi-group SLIP-39, BIP-85 child derivation, `SeedQR`/`CompactSeedQR`/`ur:crypto-seed` codecs, and protocol/proxy transport fixes while keeping the 1.1.12 Ledger Avalanche 1.4.24 / Tron 0.8.3 and 1.1.8 Trezor 2.13.1 baselines. Seeds are not absolutely safe.
+Version 1.3.0 (build 21). It adds Wired USB phone emulation (`CWSU` loopback tunnel on port `21326` over Apple `usbmuxd` on iOS and `ADB` on Android, with shared 64-byte native USB HID device sessions across Ledger, Trezor, and OneKey and zero-pairing Trezor USB bridging), building on 1.2.1's Precision Bench UI with simulated hardware screens, `cws-v3` (`AES-256-GCM-SIV` + `HKDF-SHA512` + `AAD`) vault sealing with two-phase lossless migration, Custom Vault PIN and `.cwsvault` encrypted backups, 5-source conditioned entropy engine, 10-language BIP-39 (`zh-HK` for Traditional Chinese), multi-group SLIP-39, BIP-85 child derivation, and `SeedQR`/`CompactSeedQR`/`ur:crypto-seed` codecs. Seeds are not absolutely safe.
 
 [GitHub Release v1.1.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.1.0) is the only tag. It is notes only: no APK, IPA, or desktop package is attached. Later notes do not attach binaries either. See [docs/releases/README.md](docs/releases/README.md).
 
 | Product | Where to get it |
 | --- | --- |
-| Android phone | Preferred: [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) (`hk.ysk.cws`) · [APK](https://ysk.hk/downloads/CWS-1.2.1-20.apk) |
+| Android phone | Preferred: [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) (`hk.ysk.cws`) · [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk) |
 | iOS phone | [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) |
 | CWS Proxy, macOS | Mac App Store: Coming soon. The HID Virtual Device App Store entitlement is still **Submitted**. Build from source: [docs/proxy-macos.md](docs/proxy-macos.md). |
 | CWS Proxy, Ubuntu | Package `hk.ysk.cws.proxy` (amd64 and arm64). Build it on Ubuntu with `bash apps/proxy/linux/build-deb.sh`, then install the `.deb`. It installs `cws-proxy` and the `uhid` udev rule. The GitHub Release does not attach the `.deb`. See [Ubuntu package](#ubuntu-package). |
@@ -43,13 +43,13 @@ Version 1.2.1 (build 20). It adds the Precision Bench UI with simulated hardware
 
 Virtual HID exists for Linux (`/dev/uhid`, including the Ubuntu package) and for the macOS CWS Proxy app. It is not implemented for Windows.
 
-Product version **1.2.1** and build **20** come from `apps/mobile/app.json` (`version`, `versionCode`, `buildNumber`). Expo prebuild writes the Android `versionName` / `versionCode` and the iOS `CFBundleShortVersionString` / `CFBundleVersion`. Workspace packages that ship with the app are version `1.2.1`. The macOS proxy marketing version and build are **1.2.1 (build 20)** (`MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in the Xcode project).
+Product version **1.3.0** and build **21** come from `apps/mobile/app.json` (`version`, `versionCode`, `buildNumber`). Expo prebuild writes the Android `versionName` / `versionCode` and the iOS `CFBundleShortVersionString` / `CFBundleVersion`. Workspace packages that ship with the app are version `1.3.0`. The macOS proxy marketing version and build are **1.3.0 (build 21)** (`MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in the Xcode project).
 
 ## Quick start
 
 Use a physical Android or iOS phone. A simulator and Expo Go cannot advertise Bluetooth.
 
-1. Install from [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws), the [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492), or the [APK](https://ysk.hk/downloads/CWS-1.2.1-20.apk), or build the phone app from source.
+1. Install from [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws), the [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492), or the [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk), or build the phone app from source.
 2. Accept the warning, unlock, choose a model, and use a secret that does not control real assets.
 3. Start advertising, then connect the third-party wallet over Bluetooth.
 4. For desktop WebHID, start CWS Proxy (the macOS app, Ubuntu `cws-proxy` from the `.deb`, or `yarn proxy` on Linux) and press Start. Pick the phone in the Bluetooth list. Chrome can then open the virtual USB device. The local page is `http://127.0.0.1:8788`.
@@ -134,7 +134,7 @@ OneKey Mini has no BLE radio and is not simulated.
 
 | Transport | What this version does |
 | --- | --- |
-| USB HID | macOS CWS Proxy (virtual HID), or Linux `cws-proxy` from the Ubuntu package or `yarn proxy` (`uhid`), forwards reports to the phone over BLE. There is no APDU allowlist. A Chrome site you connect can send any command the phone implements. Phantom may still fail to finish unlock. |
+| USB HID | macOS CWS Proxy (virtual HID), or Linux `cws-proxy` from the Ubuntu package or `yarn proxy` (`uhid`), forwards reports to the phone over Wired USB (`usbmuxd` on iOS, `ADB` on Android; see [docs/wired-usb.md](docs/wired-usb.md)) or BLE. There is no APDU allowlist. A Chrome site you connect can send any command the phone implements. Phantom may still fail to finish unlock. |
 | Trezor Bridge | The proxy can answer `http://127.0.0.1:21325` so a Trezor-compatible host can enumerate a device. The bridge reflects the request `Origin`. |
 | QR | UR and BBQr for account keys and output descriptors. A backup-seed QR is produced only after on-device confirmation. |
 
@@ -190,7 +190,7 @@ A transaction signature, a message signature, and a backup-seed export wait for 
 
 The secret is sealed in a `cws-v3` (`RFC 8452 AES-256-GCM-SIV` + `HKDF-SHA512` + `AAD`) envelope inside `expo-secure-store` with `WHEN_UNLOCKED_THIS_DEVICE_ONLY` (plus `requireAuthentication` in release builds), and legacy `v1`/`v2` slots upgrade losslessly via a two-phase encrypted recovery journal (`cws.mig.*`). An optional Custom Vault PIN adds a second key factor, and `.cwsvault` exports password-encrypted backups. Decrypted byte buffers in RAM are zeroized on lock (`lockVaultMemory`), wall-clock idle time is enforced across sleep/wake, secret QRs render as direct view matrices without writing temporary image files, and a top-level privacy curtain masks the app switcher. The phrase is not written to the clipboard, and phrase/share screens do not offer a copy button. Import reads the clipboard only after Paste is confirmed. A release build asks the OS authenticator before reveal, import, save, sign, and seed export. Android release builds set `FLAG_SECURE`. Those skips exist only when `__DEV__` is true.
 
-That is not hardware-wallet safety. The hot-wallet baseline is progress toward Phantom, Rabby, and MetaMask mobile. It is not a secure element. Compatibility choices that stay open in 1.2.1:
+That is not hardware-wallet safety. The hot-wallet baseline is progress toward Phantom, Rabby, and MetaMask mobile. It is not a secure element. Compatibility choices that stay open in 1.3.0:
 
 - WebHID forwards reports with no command allowlist.
 - The local trezord bridge on `127.0.0.1` reflects the request `Origin`.
@@ -208,10 +208,12 @@ What was run, and what was not, is in [docs/testing.md](docs/testing.md). In Oct
 | Document | What it is |
 | --- | --- |
 | [docs/zh-HK.md](docs/zh-HK.md) | 中文產品頁：同一版本、警告、下載與文件索引 |
+| [docs/wired-usb.md](docs/wired-usb.md) | Wired USB mode (`usbmuxd` & `ADB` tunnel to CWS Proxy) |
 | [docs/proxy-macos.md](docs/proxy-macos.md) | Build CWS Proxy on macOS. Not on the Mac App Store yet |
 | [docs/security.md](docs/security.md) | Public security statement |
 | [docs/testing.md](docs/testing.md) | What was tested, and what was not |
 | [docs/releases/README.md](docs/releases/README.md) | Release notes index |
+| [docs/releases/1.3.0.md](docs/releases/1.3.0.md) | Bilingual notes for 1.3.0 (build 21) |
 | [docs/releases/1.2.1.md](docs/releases/1.2.1.md) | Bilingual notes for 1.2.1 (build 20) |
 | [docs/releases/1.1.12.md](docs/releases/1.1.12.md) | Bilingual notes for 1.1.12 (build 18) |
 | [docs/releases/1.1.9.md](docs/releases/1.1.9.md) | Bilingual notes for 1.1.9 (build 15) |

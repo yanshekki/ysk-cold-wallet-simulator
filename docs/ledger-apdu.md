@@ -1,6 +1,6 @@
 # Ledger APDU wire matrix
 
-Maintainer contract through CWS 1.2.1 (build 20). Status words are MATCH, FIXED, and KEEP. A KEEP is not a silent success, and a MATCH row is not a claim that a seed is safe. Seeds are not absolutely safe. The phase notes below are the research log for how this matrix was built.
+Maintainer contract through CWS 1.3.0 (build 21). Status words are MATCH, FIXED, and KEEP. A KEEP is not a silent success, and a MATCH row is not a claim that a seed is safe. Seeds are not absolutely safe. The phase notes below are the research log for how this matrix was built.
 
 **Hardening 1.2.1 (build 20):** Non-mutating Cardano Icarus root copies during key derivation, bounded `65,535`-byte BLE APDU frame assembly guard, NEAR implicit account path normalization, Avalanche / MultiversX / Neo edge-case guards, and optional lab fault-word injection (`0x6985` / `0x5515` / `0x6D00`) on `ProtocolHandler.setFaultCode`. Wire parity from 1.1.12 below is unchanged.
 

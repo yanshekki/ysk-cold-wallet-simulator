@@ -145,6 +145,10 @@ export {
   type CreateHandlerOptions,
 } from './handler';
 export {
+  createUsbDeviceSession,
+  type UsbDeviceSession,
+} from './usbDevice';
+export {
   QrAirgapSession,
   btcMessageToSigningRequest,
   cosmosSignToSigningRequest,

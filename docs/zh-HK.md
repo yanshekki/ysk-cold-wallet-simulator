@@ -1,8 +1,8 @@
 # YSK Cold Wallet Simulator
 
-**版本 1.2.1（組建編號 20）** · [YSK Limited](https://ysk.hk) · [產品頁](https://ysk.hk/products/ysk-cold-wallet-simulator)
+**版本 1.3.0（組建編號 21）** · [YSK Limited](https://ysk.hk) · [產品頁](https://ysk.hk/products/ysk-cold-wallet-simulator)
 
-[Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) · [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) · [APK](https://ysk.hk/downloads/CWS-1.2.1-20.apk)
+[Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) · [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) · [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk)
 
 請優先使用 Google Play。APK 屬旁載，可能需要允許未知來源。App Store 上架為免費，須 iOS 16.4 或更新，並以 iPhone 為主。本版本庫不附上 IPA。
 
@@ -26,13 +26,13 @@ CWS 是模擬器。它不是安全元件。Ledger、Trezor 及 OneKey 均未認�
 
 ## 下載
 
-版本 1.2.1（組建編號 20），加入 Precision Bench 介面與模擬硬體螢幕、`cws-v3`（`AES-256-GCM-SIV` + `HKDF-SHA512` + `AAD`）金庫封裝與舊版 `v1`／`v2` 雙階段無損自動升級、可選自訂保險庫 PIN 與 `.cwsvault` 加密備份、五源混合真隨機引擎（NIST SP 800-90B 健康檢測 + 事前承諾雜湊 + `HMAC-DRBG`）、十語系 BIP-39（繁體中文統一為 `zh-HK`）、多群組 SLIP-39、BIP-85 子種子衍生、`SeedQR`／`CompactSeedQR`／`ur:crypto-seed` 編解碼及多項協議與代理程式修正，同時保留 1.1.12 的 Ledger Avalanche 1.4.24／Tron 0.8.3 及 1.1.8 的 Trezor 2.13.1 基線。種子並非絕對安全。
+版本 1.3.0（組建編號 21），新增手機有線 USB 模擬模式（經 iOS `usbmuxd` 及 Android `ADB` 埠 `21326` `CWSU` 通道直連 `CWS Proxy`，配搭共用 64 位元組原生 USB HID 引擎及 Trezor 免配對 USB 橋接），並保留 1.2.1 的 Precision Bench 介面與模擬硬體螢幕、`cws-v3`（`AES-256-GCM-SIV` + `HKDF-SHA512` + `AAD`）金庫封裝與雙階段無損自動升級、自訂保險庫 PIN 與 `.cwsvault` 加密備份、五源混合真隨機引擎、十語系 BIP-39（`zh-HK`）、多群組 SLIP-39、BIP-85 子種子衍生及 `SeedQR`／`CompactSeedQR`／`ur:crypto-seed` 編解碼。種子並非絕對安全。
 
 [GitHub Release v1.1.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.1.0) 是唯一的標籤。該頁只有說明，沒有附上 APK、IPA 或桌面安裝包。其後的說明同樣沒有附上二進位檔。見 [releases/README.md](releases/README.md)。
 
 | 產品 | 取得方式 |
 | --- | --- |
-| Android 手機 | 請優先使用 [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws)（`hk.ysk.cws`）· [APK](https://ysk.hk/downloads/CWS-1.2.1-20.apk) |
+| Android 手機 | 請優先使用 [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws)（`hk.ysk.cws`）· [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk) |
 | iOS 手機 | [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) |
 | CWS Proxy（macOS） | Mac App Store：即將推出。HID Virtual Device 的 App Store entitlement 仍是 **Submitted**，尚未獲批。從原始碼組建：[proxy-macos.md](proxy-macos.md)。 |
 | CWS Proxy（Ubuntu） | 套件 `hk.ysk.cws.proxy`（amd64 與 arm64）。在 Ubuntu 執行 `bash apps/proxy/linux/build-deb.sh`，再安裝該 `.deb`。套件會安裝 `cws-proxy` 及 `uhid` 的 udev 規則。GitHub Release 沒有附上這個 `.deb`。見 [Ubuntu 安裝包](#ubuntu-安裝包)。 |
@@ -41,13 +41,13 @@ CWS 是模擬器。它不是安全元件。Ledger、Trezor 及 OneKey 均未認�
 
 虛擬 HID 在 Linux（`/dev/uhid`，包括 Ubuntu 安裝包）及 macOS 的 CWS Proxy 應用程式實現。Windows 沒有虛擬 HID。
 
-產品版本 **1.2.1** 與組建編號 **20** 來自 `apps/mobile/app.json` 的 `version`、`versionCode` 及 `buildNumber`。Expo prebuild 會寫入 Android 的 `versionName`／`versionCode`，以及 iOS 的 `CFBundleShortVersionString`／`CFBundleVersion`。隨應用程式發行的工作區套件版本同為 `1.2.1`。macOS 代理程式的行銷版本與組建編號為 **1.2.1（組建編號 20）**（Xcode 專案的 `MARKETING_VERSION`／`CURRENT_PROJECT_VERSION`）。
+產品版本 **1.3.0** 與組建編號 **21** 來自 `apps/mobile/app.json` 的 `version`、`versionCode` 及 `buildNumber`。Expo prebuild 會寫入 Android 的 `versionName`／`versionCode`，以及 iOS 的 `CFBundleShortVersionString`／`CFBundleVersion`。隨應用程式發行的工作區套件版本同為 `1.3.0`。macOS 代理程式的行銷版本與組建編號為 **1.3.0（組建編號 21）**（Xcode 專案的 `MARKETING_VERSION`／`CURRENT_PROJECT_VERSION`）。
 
 ## 快速開始
 
 請使用一部實體 Android 或 iOS 手機。模擬器與 Expo Go 不能作藍牙廣播。
 
-1. 可從 [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws)、[App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) 或 [APK](https://ysk.hk/downloads/CWS-1.2.1-20.apk) 安裝，或從原始碼組建手機應用程式。
+1. 可從 [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws)、[App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) 或 [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk) 安裝，或從原始碼組建手機應用程式。
 2. 接受警告、解鎖、選擇型號，並使用不掌管真實資產的秘密資料。
 3. 開始廣播，然後讓第三方錢包經藍牙連接。
 4. 桌面 WebHID 請啟動 CWS Proxy（macOS 應用程式、Ubuntu 套件的 `cws-proxy`，或在 Linux 執行 `yarn proxy`），再按 Start，並在藍牙清單選擇電話。Chrome 其後可開啟虛擬 USB 裝置。本機頁面是 `http://127.0.0.1:8788`。
@@ -132,7 +132,7 @@ OneKey Mini 沒有藍牙，本軟件不予模擬。
 
 | 傳輸 | 本版本的行為 |
 | --- | --- |
-| USB HID | macOS 的 CWS Proxy（虛擬 HID），或 Linux 的 Ubuntu 套件 `cws-proxy` 或 `yarn proxy`（`uhid`），把報告經藍牙轉送至手機。沒有 APDU 允許清單。你在 Chrome 授權的網站可以發送手機已實現的任何指令。Phantom 仍可能無法完成解鎖。 |
+| USB HID | macOS 的 CWS Proxy（虛擬 HID），或 Linux 的 Ubuntu 套件 `cws-proxy` 或 `yarn proxy`（`uhid`），把報告經有線 USB（iOS `usbmuxd`、Android `ADB`；見 [wired-usb.md](wired-usb.md)）或藍牙轉送至手機。沒有 APDU 允許清單。你在 Chrome 授權的網站可以發送手機已實現的任何指令。Phantom 仍可能無法完成解鎖。 |
 | Trezor Bridge | 代理程式可在 `http://127.0.0.1:21325` 回應，供相容主機列舉裝置。橋接器會反映請求的 `Origin`。 |
 | 二維碼 | 以 UR 及 BBQr 匯出帳戶金鑰與輸出描述符。備份種子二維碼必須經手機確認後才會產生。 |
 
@@ -188,7 +188,7 @@ OneKey Mini 沒有藍牙，本軟件不予模擬。
 
 秘密資料以 `cws-v3`（`RFC 8452 AES-256-GCM-SIV` + `HKDF-SHA512` + `AAD`）封裝存放於 `expo-secure-store`，使用 `WHEN_UNLOCKED_THIS_DEVICE_ONLY`（正式組建另設定 `requireAuthentication`），並透過雙階段加密復原日誌（`cws.mig.*`）將舊版 `v1`／`v2` 插槽自動無損升級。使用者可選配自訂保險庫 PIN 作為第二重金鑰因子，亦可匯出密碼加密的 `.cwsvault` 備份檔。記憶體內的解密位元組緩衝區於鎖定時覆寫清零（`lockVaultMemory`），休眠喚醒時強制核對實際牆上時鐘閒置時間，敏感二維碼以原生視圖矩陣直接繪製而不產生暫存圖片檔，切換至背景時亦由頂層私隱遮罩覆蓋畫面。助記詞不會寫入剪貼簿，助記詞與份額畫面亦沒有複製按鈕。匯入只在確認貼上之後才讀取剪貼簿。正式組建在顯示、匯入、儲存、簽署及匯出種子之前，會要求作業系統認證。Android 正式組建設定 `FLAG_SECURE`。這些略過只在 `__DEV__` 為真時存在。
 
-這不是硬體錢包級安全。熱錢包基線是朝向 Phantom、Rabby 及 MetaMask 手機版的進度。它不是安全元件。1.2.1 仍保留的相容選擇：
+這不是硬體錢包級安全。熱錢包基線是朝向 Phantom、Rabby 及 MetaMask 手機版的進度。它不是安全元件。1.3.0 仍保留的相容選擇：
 
 - WebHID 轉送報告時沒有指令允許清單。
 - 本機 trezord 橋接器聽 `127.0.0.1`，並反映請求的 `Origin`。
@@ -206,10 +206,12 @@ OneKey Mini 沒有藍牙，本軟件不予模擬。
 | 文件 | 內容 |
 | --- | --- |
 | [../README.md](../README.md) | 英文產品頁 |
+| [wired-usb.md](wired-usb.md) | 手機有線 USB 模式（`usbmuxd` 與 `ADB` 直連 CWS Proxy） |
 | [proxy-macos.md](proxy-macos.md) | 在 macOS 組建 CWS Proxy。尚未在 Mac App Store |
 | [security.md](security.md) | 公開保安說明 |
 | [testing.md](testing.md) | 測過甚麼、沒有測過甚麼 |
 | [releases/README.md](releases/README.md) | 發行說明索引 |
+| [releases/1.3.0.md](releases/1.3.0.md) | 1.3.0（組建編號 21）的雙語發行說明 |
 | [releases/1.2.1.md](releases/1.2.1.md) | 1.2.1（組建編號 20）的雙語發行說明 |
 | [releases/1.1.12.md](releases/1.1.12.md) | 1.1.12（組建編號 18）的雙語發行說明 |
 | [releases/1.1.9.md](releases/1.1.9.md) | 1.1.9（組建編號 15）的雙語發行說明 |

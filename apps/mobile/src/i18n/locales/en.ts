@@ -590,6 +590,17 @@ export const en = {
     lockOnBg: 'Auto-lock on background',
     syncPaths: 'Apply paths to all saved seeds',
     pathsSynced: 'Updated paths on all seeds',
+    modeUsb: 'Wired USB',
+    usbStartTunnel: 'Start Wired USB',
+    usbStop: 'Stop USB',
+    usbListening: 'Listening on {{endpoint}}',
+    usbHintTunnelIos:
+      'Plug into Mac or Linux via USB. CWS Proxy connects over Apple usbmuxd (port 21326) without Bluetooth.',
+    usbHintTunnelAndroid:
+      'Plug into Mac or Linux via USB with USB debugging enabled. CWS Proxy forwards ADB port 21326 automatically.',
+    usbNativeMissing:
+      'Rebuild the native app (npx expo run:ios or run:android) to enable the CwsUsbGadget USB module.',
+    usbStartFailed: 'USB emulation could not start.',
   },
 } as const;
 

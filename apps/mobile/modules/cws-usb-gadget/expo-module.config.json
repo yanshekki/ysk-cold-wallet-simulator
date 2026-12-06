@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["CwsUsbGadgetModule"]
+  },
+  "android": {
+    "modules": ["hk.ysk.cws.usbgadget.CwsUsbGadgetModule"]
+  }
+}

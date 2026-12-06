@@ -451,6 +451,23 @@ export class TrezorThpProtocolHandler implements ProtocolHandler {
     return this.dispatch(frame);
   }
 
+  /**
+   * Direct USB HID protobuf entry point (bypasses BLE THP Noise XX + pairing).
+   * Matches classic Trezor USB HID / trezord application messages on session 0.
+   */
+  async handleUsbMessage(
+    type: number,
+    payload: Uint8Array,
+    sessionId = 0,
+  ): Promise<{ type: number; payload: Uint8Array } | null> {
+    const encoded = await this.dispatchApp(sessionId, type, payload);
+    if (!encoded) {
+      return null;
+    }
+    const decoded = decodeL4(encoded);
+    return { type: decoded.type, payload: decoded.payload };
+  }
+
   private async dispatch(frame: ThpFrame): Promise<Uint8Array | null> {
     if (isAllocRequest(frame.ctrl)) {
       return this.allocate(frame);

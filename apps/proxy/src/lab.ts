@@ -36,7 +36,7 @@ import {
 import { assertOk, bytesToHex, encodeApdu, hexToBytes, responseBody, statusWord } from './catalog/apdu';
 import { NEAR_FAUCET } from './catalog/rpc';
 import type { LabHostLike } from './catalog/types';
-import type { ThpClient } from './adapters/thp';
+import type { TrezorAppLike } from './adapters/trezor';
 import { formatStatusWord } from './decoder';
 import type { LogFn } from './log';
 import { PacketQueue } from './packets';
@@ -127,7 +127,7 @@ export function createLabHandle(opts: {
   exclusive: ExclusiveLock;
   log: LogFn;
   adapter: () => AdapterHandle | undefined;
-  thp?: ThpClient;
+  thp?: TrezorAppLike;
 }): LabHandle {
   let closed = false;
   let lastApp: string | null = null;

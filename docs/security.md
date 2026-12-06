@@ -1,6 +1,6 @@
 # Security
 
-**Version 1.2.1 (build 20).** [YSK Limited](https://ysk.hk) · [ysk.hk/products/ysk-cold-wallet-simulator](https://ysk.hk/products/ysk-cold-wallet-simulator)
+**Version 1.3.0 (build 21).** [YSK Limited](https://ysk.hk) · [ysk.hk/products/ysk-cold-wallet-simulator](https://ysk.hk/products/ysk-cold-wallet-simulator)
 
 This is the public statement of what CWS protects and what it leaves open. Seeds are not hardware-wallet safe.
 
@@ -33,7 +33,7 @@ This is progress toward Phantom, Rabby, and MetaMask mobile. It is not a secure 
 
 ## What stays open, on purpose
 
-Closing the items below would stop real wallets from connecting. They are residual risk. 1.2.1 does not claim to have removed them.
+Closing the items below would stop real wallets from connecting. They are residual risk. 1.3.0 does not claim to have removed them.
 
 ### WebHID
 
@@ -61,7 +61,7 @@ Release writes set `requireAuthentication`. The decision is `keychainRequiresAut
 
 ## Known host gaps
 
-These gaps remain open in 1.2.1. They were already open in 1.1.0. They are usability gaps. They are not a reason to drop the public-read confirm.
+These gaps remain open in 1.3.0. They were already open in 1.1.0. They are usability gaps. They are not a reason to drop the public-read confirm.
 
 - Phantom may not complete unlock after connect.
 - Rabby’s camera may still fail to scan the phone QR. The static account PNG is ECC M, a four-module quiet zone, 8 px modules, and black-on-white (`qrPng.ts`). On 2026-10-31, host `ki-mac-mini` encoded that PNG for the OneKey and Keystone account profiles. Local `zbarimg` 0.23.95 decoded both files. That is not a wallet scan. Rabby was not opened: Chrome’s extension directory returned `Operation not permitted`, and an unpacked Rabby 0.94.13 tree was not loaded. OneKey.app 6.6.3 was not given a scan session. No Keystone wallet app is installed. Continuity Camera is enumerated as the lab iPhone, and ffmpeg timed out without a frame while Preview showed the PNG. The attempt is host-only KEEP in [testing.md](testing.md). Unimplemented Keystone UR types stay out of the export.
@@ -76,7 +76,7 @@ Anyone who can unlock the phone, debug the process, photograph the screen, or co
 
 ## 繁體中文（香港）
 
-**版本 1.2.1（組建編號 20）。** [YSK Limited](https://ysk.hk) · [ysk.hk/products/ysk-cold-wallet-simulator](https://ysk.hk/products/ysk-cold-wallet-simulator)
+**版本 1.3.0（組建編號 21）。** [YSK Limited](https://ysk.hk) · [ysk.hk/products/ysk-cold-wallet-simulator](https://ysk.hk/products/ysk-cold-wallet-simulator)
 
 這是 CWS 保護甚麼、留下甚麼的公開說明。種子不是硬體錢包級安全。
 

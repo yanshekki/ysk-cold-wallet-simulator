@@ -5,6 +5,7 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   Alert,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -74,12 +75,15 @@ export default function DeviceScreen() {
     model,
     seed,
     advertising,
+    usbActive,
+    usbEndpoint,
     connected,
     connectedLabel,
     currentApp,
     error,
     selectModel,
     startSimulation,
+    startUsbSimulation,
     stopSimulation,
     settings,
     setApp,
@@ -99,7 +103,7 @@ export default function DeviceScreen() {
     setSigningHosted,
   } = useAppState();
 
-  const [transportTab, setTransportTab] = useState<'ble' | 'qr'>('ble');
+  const [transportTab, setTransportTab] = useState<'ble' | 'usb' | 'qr'>('ble');
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -126,11 +130,11 @@ export default function DeviceScreen() {
   }, [qrSheet, setSigningHosted]);
 
   useEffect(() => {
-    if (!advertising) {
+    if (!advertising && !usbActive) {
       setAppSheet(false);
       setAppPicked(false);
     }
-  }, [advertising]);
+  }, [advertising, usbActive]);
 
   useEffect(() => {
     if (pending) {
@@ -141,14 +145,14 @@ export default function DeviceScreen() {
   const gapName = (item: DeviceModel) =>
     bleGapLocalName(item, { token: settings.bleIdentityToken, suffix: settings.bleNameSuffix });
   const isLedger = model?.protocol === 'ledger-apdu';
-  const canStart = !!seed && !!model && isSimulatable(model) && !advertising;
+  const canStart = !!seed && !!model && isSimulatable(model) && !advertising && !usbActive;
   const pickerApps = ledgerPickerApps();
 
   const onSelect = (next: DeviceModel) => {
     if (!isSimulatable(next)) {
       return;
     }
-    if (advertising && model?.id !== next.id) {
+    if ((advertising || usbActive) && model?.id !== next.id) {
       void stopSimulation().then(() => {
         selectModel(next);
         setLocalError(null);
@@ -175,6 +179,21 @@ export default function DeviceScreen() {
         return;
       }
       setLocalError(err instanceof Error ? t(err.message) : t('errors.advertiseFailed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onStartUsb = async () => {
+    setBusy(true);
+    setLocalError(null);
+    try {
+      await runWithLoading(t('common.preparingWallet'), () => startUsbSimulation());
+    } catch (err) {
+      if (isWalletPrepTimeout(err)) {
+        return;
+      }
+      setLocalError(err instanceof Error ? t(err.message) : t('pro.usbStartFailed'));
     } finally {
       setBusy(false);
     }
@@ -494,6 +513,7 @@ export default function DeviceScreen() {
           onChange={setTransportTab}
           options={[
             { id: 'ble', label: t('pro.modeBle'), badge: advertising ? (connected ? 'GATT' : 'ADV') : undefined },
+            { id: 'usb', label: t('pro.modeUsb'), badge: usbActive ? (connected ? 'HID' : 'USB') : undefined },
             { id: 'qr', label: t('pro.modeQr'), badge: `${QR_PROFILES.length}` },
           ]}
         />
@@ -695,6 +715,157 @@ export default function DeviceScreen() {
                 })}
               </View>
             ))}
+          </>
+        ) : null}
+
+        {transportTab === 'usb' ? (
+          <>
+            <HardwareDisplay
+              mode="idle"
+              brand={activeModel.brand}
+              modelId={activeModel.id}
+              modelName={activeModel.name}
+              transportLabel={
+                usbActive
+                  ? connected
+                    ? `${t('device.hostGatt')} · ${connectedLabel || usbEndpoint}`
+                    : t('pro.usbListening', { endpoint: usbEndpoint })
+                  : `VID 0x${activeModel.usb.vendorId.toString(16).padStart(4, '0')} · PID 0x${activeModel.usb.productId.toString(16).padStart(4, '0')} · 64B HID`
+              }
+              statusLabel={usbActive ? (connected ? 'USB HID' : 'USB') : 'STANDBY'}
+              live={usbActive}
+              appName={isLedger ? ledgerAppLabel(currentApp) : undefined}
+              seedLabel={seed?.label}
+              seedXfp={seed?.xfp}
+              passphraseActive={sessionPassphraseApplied}
+              faultBadge={faultCode !== null ? `SW ${faultShort}` : null}
+            />
+
+            <View style={styles.selectorBar}>
+              <Text style={styles.groupLabel}>{t('pro.modeUsb')}</Text>
+              <Pressable
+                testID="usb-open-model-picker"
+                accessibilityRole="button"
+                onPress={() => setModelPickerOpen(true)}
+                style={styles.allModelsBtn}
+              >
+                <Text style={styles.allModelsText}>{t('pro.switchModel')}</Text>
+                <Ionicons name="chevron-down" size={14} color={colors.accent} />
+              </Pressable>
+            </View>
+
+            <View style={styles.faultCard}>
+              <Text style={styles.groupLabel}>
+                {`USB HID · VID 0x${activeModel.usb.vendorId.toString(16).padStart(4, '0')} · PID 0x${activeModel.usb.productId.toString(16).padStart(4, '0')} · PAGE 0x${activeModel.usb.usagePage.toString(16).padStart(4, '0')}`}
+              </Text>
+
+              <Text style={styles.hint}>
+                {Platform.OS === 'ios' ? t('pro.usbHintTunnelIos') : t('pro.usbHintTunnelAndroid')}
+              </Text>
+
+              {seed?.backup === 'slip39' && activeModel.brand === 'ledger' ? (
+                <Text style={styles.warnHint}>{t('device.slip39Ledger')}</Text>
+              ) : null}
+
+              {usbActive ? (
+                <View style={styles.bezelActions}>
+                  <Text style={styles.live}>
+                    {connected
+                      ? `${t('device.hostGatt')} · ${connectedLabel || usbEndpoint}`
+                      : t('pro.usbListening', { endpoint: usbEndpoint })}
+                  </Text>
+                  <Text style={styles.hint}>{t('device.hostDerive')}</Text>
+                  {isLedger ? (
+                    <>
+                      <Button
+                        testID="usb-select-app"
+                        label={
+                          appPicked || currentApp !== 'dashboard'
+                            ? t('device.appSelected', { app: ledgerAppLabel(currentApp) })
+                            : t('device.selectApp')
+                        }
+                        variant="secondary"
+                        onPress={() => setAppSheet(true)}
+                      />
+                      <SelectSheet
+                        visible={appSheet}
+                        title={t('device.openApp')}
+                        selectedId={currentApp}
+                        testIDPrefix="usb-app-"
+                        options={pickerApps.map((app) => ({
+                          id: app,
+                          label: ledgerAppLabel(app),
+                          chip: ledgerAppChip(app),
+                        }))}
+                        onSelect={(id) => {
+                          setApp(id as LedgerApp);
+                          setAppPicked(true);
+                          setAppSheet(false);
+                        }}
+                        onClose={() => setAppSheet(false)}
+                        cancelLabel={t('common.cancel')}
+                        searchPlaceholder={t('common.search')}
+                      />
+                    </>
+                  ) : null}
+                  {renderPassphraseButton()}
+                  <Button
+                    testID="usb-stop"
+                    label={t('pro.usbStop')}
+                    variant="danger"
+                    onPress={() => void stopSimulation()}
+                  />
+                </View>
+              ) : (
+                <View style={styles.bezelActions}>
+                  <Button
+                    testID="usb-start"
+                    label={t('pro.usbStartTunnel')}
+                    busy={busy}
+                    disabled={!canStart || busy}
+                    onPress={() => void onStartUsb()}
+                  />
+                  {renderPassphraseButton()}
+                </View>
+              )}
+
+              {error || localError ? (
+                <Text style={styles.error} testID="usb-error">
+                  {localError ?? error}
+                </Text>
+              ) : null}
+            </View>
+
+            <View style={styles.faultCard}>
+              <Text style={styles.groupLabel}>{t('pro.faultTitle')}</Text>
+              <View style={styles.faultRow}>
+                {FAULT_OPTIONS.map((opt) => {
+                  const active = faultCode === opt.sw;
+                  return (
+                    <Pressable
+                      key={`usb-${opt.key}`}
+                      testID={`usb-fault-${opt.short}`}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      onPress={() => setFaultCode(opt.sw)}
+                      style={[
+                        styles.faultChip,
+                        active && (opt.sw === null ? styles.faultChipOk : styles.faultChipDanger),
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.faultChipLabel,
+                          active && (opt.sw === null ? { color: colors.ok } : { color: colors.danger }),
+                        ]}
+                      >
+                        {t(opt.key)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
           </>
         ) : null}
 

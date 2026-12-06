@@ -2,8 +2,7 @@ import http from 'node:http';
 import type { DeviceModel } from '@cws/contracts';
 import { bytesToHex, decodeUsbProtobuf, encodeUsbProtobuf, hexToBytes } from '@cws/protocol-trezor';
 import type { LogFn } from './log';
-import { forwardUsb } from './adapters/trezor';
-import type { ThpClient } from './adapters/thp';
+import { forwardUsb, type TrezorAppLike } from './adapters/trezor';
 
 const BRIDGE_VERSION = '2.0.33';
 
@@ -15,7 +14,7 @@ export type TrezordHandle = {
 type Json = Record<string, unknown> | unknown[];
 
 export function startTrezord(
-  thp: ThpClient,
+  thp: TrezorAppLike,
   model: DeviceModel,
   log: LogFn,
   port = 21325,

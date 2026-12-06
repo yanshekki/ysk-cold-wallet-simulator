@@ -591,5 +591,16 @@ export const ru: MessageTree = {
     lockOnBg: 'Автоблокировка в фоне',
     syncPaths: 'Применить пути ко всем сидам',
     pathsSynced: 'Пути обновлены для всех сидов',
+    modeUsb: 'Проводной USB',
+    usbStartTunnel: 'Запустить проводной USB',
+    usbStop: 'Остановить USB',
+    usbListening: 'Ожидание на {{endpoint}}',
+    usbHintTunnelIos:
+      'Подключите по USB к Mac или Linux. CWS Proxy подключится через usbmuxd (порт 21326) без Bluetooth.',
+    usbHintTunnelAndroid:
+      'Подключите по USB с включённой отладкой USB. CWS Proxy автоматически пробросит порт ADB 21326.',
+    usbNativeMissing:
+      'Пересоберите нативное приложение (npx expo run:ios или run:android), чтобы включить модуль CwsUsbGadget.',
+    usbStartFailed: 'Не удалось запустить эмуляцию USB.',
   },
 };

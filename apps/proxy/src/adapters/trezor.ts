@@ -2,15 +2,19 @@ import { UsbHidReassembler, wrapUsbHid, type UsbProtobuf } from '@cws/protocol-t
 import type { AdapterHandle, ExclusiveLock, HidPort } from '../ports';
 import { createExclusive, serializeWrites } from '../ports';
 import type { LogFn } from '../log';
-import type { ThpClient, TrezorMessage } from './thp';
+import type { TrezorMessage } from './thp';
 
-export async function forwardUsb(thp: ThpClient, message: UsbProtobuf): Promise<TrezorMessage> {
+export type TrezorAppLike = {
+  app(type: number, payload: Uint8Array): Promise<TrezorMessage>;
+};
+
+export async function forwardUsb(thp: TrezorAppLike, message: UsbProtobuf): Promise<TrezorMessage> {
   return thp.app(message.type, message.payload);
 }
 
 export function attachTrezor(
   hid: HidPort,
-  thp: ThpClient,
+  thp: TrezorAppLike,
   log: LogFn,
   exclusive: ExclusiveLock = createExclusive(),
 ): AdapterHandle {

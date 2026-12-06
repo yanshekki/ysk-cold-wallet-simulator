@@ -591,5 +591,16 @@ export const ar: MessageTree = {
     lockOnBg: 'قفل تلقائي في الخلفية',
     syncPaths: 'تطبيق المسارات على كل البذور',
     pathsSynced: 'تم تحديث المسارات لجميع البذور',
+    modeUsb: 'USB سلكي',
+    usbStartTunnel: 'بدء وضع USB السلكي',
+    usbStop: 'إيقاف USB',
+    usbListening: 'الاستماع على {{endpoint}}',
+    usbHintTunnelIos:
+      'صِل الهاتف عبر USB بنظام Mac أو Linux؛ يتصل CWS Proxy تلقائياً عبر usbmuxd (المنفذ 21326) دون بلوتوث.',
+    usbHintTunnelAndroid:
+      'صِل عبر USB مع تفعيل تصحيح USB؛ يقوم CWS Proxy بتحويل منفذ ADB 21326 تلقائياً.',
+    usbNativeMissing:
+      'أعد بناء التطبيق الأصلي (npx expo run:ios أو run:android) لتفعيل وحدة CwsUsbGadget.',
+    usbStartFailed: 'تعذر بدء محاكاة USB.',
   },
 };
