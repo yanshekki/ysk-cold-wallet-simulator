@@ -24,17 +24,19 @@ final class ProxySession: ObservableObject {
   private var statusTimer: Timer?
   private var settingsPollTick = 0
 
-  let socketPath: String = {
-    let uid = Darwin.getuid()
-    let pid = ProcessInfo.processInfo.processIdentifier
-    return "/tmp/cws-\(uid)-\(pid)-hid.sock"
-  }()
+  /// App Sandbox rejects Unix-domain bind under `/tmp` (`EPERM`). Keep the
+  /// per-PID `0600` sockets from IPC hardening, but place them in the
+  /// container temporary directory that Node also receives as `TMPDIR`.
+  let socketPath = ProxySession.ipcSocketPath(kind: "hid")
+  let bleSocketPath = ProxySession.ipcSocketPath(kind: "ble")
 
-  let bleSocketPath: String = {
+  private nonisolated static func ipcSocketPath(kind: String) -> String {
+    let tmp = FileManager.default.temporaryDirectory
+    try? FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
     let uid = Darwin.getuid()
     let pid = ProcessInfo.processInfo.processIdentifier
-    return "/tmp/cws-\(uid)-\(pid)-ble.sock"
-  }()
+    return tmp.appendingPathComponent("cws-\(uid)-\(pid)-\(kind).sock").path
+  }
 
   func start() {
     if started {
