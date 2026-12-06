@@ -10,7 +10,7 @@
 
 版本庫：[github.com/yanshekki/ysk-cold-wallet-simulator](https://github.com/yanshekki/ysk-cold-wallet-simulator/)
 
-本軟件給需要測試錢包互通的開發者及錢包團隊使用。手機以藍牙周邊裝置的形式，模擬指定的硬體錢包，並以供應商協議與第三方錢包通訊。
+本軟件給需要測試錢包互通的開發者及錢包團隊使用。手機以藍牙周邊裝置或有線 USB（`usbmuxd`／`ADB`）形式，模擬指定的硬體錢包，並以供應商協議與第三方錢包通訊。
 
 手機把 BIP-39、SLIP-39 或原始 BIP-32 測試秘密資料以 `cws-v3`（`AES-256-GCM-SIV` 認證加密，具雙階段無損自動遷移）存放於作業系統安全儲存，並配合模擬實體硬體螢幕與供應商協議通訊。桌面代理程式可把該手機呈現為 USB HID 裝置。帳戶資料與離線簽署亦可經動畫 UR、BBQr 或 SeedQR 二維碼進出手機。
 
@@ -49,8 +49,8 @@ CWS 是模擬器。它不是安全元件。Ledger、Trezor 及 OneKey 均未認�
 
 1. 可從 [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws)、[App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) 或 [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk) 安裝，或從原始碼組建手機應用程式。
 2. 接受警告、解鎖、選擇型號，並使用不掌管真實資產的秘密資料。
-3. 開始廣播，然後讓第三方錢包經藍牙連接。
-4. 桌面 WebHID 請啟動 CWS Proxy（macOS 應用程式、Ubuntu 套件的 `cws-proxy`，或在 Linux 執行 `yarn proxy`），再按 Start，並在藍牙清單選擇電話。Chrome 其後可開啟虛擬 USB 裝置。本機頁面是 `http://127.0.0.1:8788`。
+3. 開始藍牙廣播（供藍牙主機直連），或切換至 **「USB 有線」** 分頁按下 **「啟動有線 USB 模擬」** 以經 USB 線連接桌面電腦（見 [wired-usb.md](wired-usb.md)）。
+4. 桌面 WebHID 請啟動 CWS Proxy（macOS 應用程式、Ubuntu 套件的 `cws-proxy`，或在 Linux 執行 `yarn proxy`），再按 Start，並在清單選擇電話（有線連線會顯示 `⚡ ... (USB)`，macOS 沙盒應用程式可配合終端機執行 `yarn usb-forward`；或選取藍牙廣播）。Chrome 其後可開啟虛擬 USB 裝置。本機頁面是 `http://127.0.0.1:8788`。
 
 按下開始後，代理程式會列出附近的 CWS 電話：廣播名稱、藍牙識別碼，以及作業系統有提供時的 RSSI。請選擇一部電話。在你按下解除鎖定／變更裝置之前，代理程式會鎖定該識別碼。鎖定檔只記藍牙識別碼與廣播名稱，不含種子（macOS 為 `~/Library/Application Support/CWS Proxy/ble-lock.json`，Linux 為 `~/.config/cws-proxy/ble-lock.json`；若已設定 `$XDG_CONFIG_HOME`，則放在其下的 `cws-proxy/ble-lock.json`）。macOS 須在「系統設定 → 私隱與保安 → 藍牙」允許這一份 CWS Proxy。代理程式只轉送位元組。簽署留在手機上。詳見 [security.md](security.md) 與 [proxy-macos.md](proxy-macos.md)。
 
@@ -110,7 +110,7 @@ dpkg-deb -c apps/proxy/dist/linux/hk.ysk.cws.proxy_*.deb
 bash apps/proxy/linux/check-deb.sh apps/proxy/dist/linux/hk.ysk.cws.proxy_*.deb
 ```
 
-安裝之後，`cws-proxy --help` 應印出用法，`/usr/lib/udev/rules.d/99-cws-uhid.rules` 應與原始碼中的規則相同。要開啟 `/dev/uhid`，帳戶仍須屬於 `plugdev`，並重新登入。完整的 HID 連線還需要手機正在藍牙廣播。
+安裝之後，`cws-proxy --help` 應印出用法，`/usr/lib/udev/rules.d/99-cws-uhid.rules` 應與原始碼中的規則相同。要開啟 `/dev/uhid`，帳戶仍須屬於 `plugdev`，並重新登入。完整的 HID 連線還需要手機已透過有線 USB（`usbmuxd`／`ADB`）連接或正在藍牙廣播。
 
 不帶參數執行 `bash apps/proxy/linux/check-deb.sh` 會組建一個結構檢查用的 `.deb`。當中的 Node 二進位檔與原生附加元件只是 ELF 佔位檔。它只供在無法編譯 Linux 附加元件的機器上檢查安裝包結構。請勿安裝。
 
@@ -122,9 +122,9 @@ bash apps/proxy/linux/check-deb.sh apps/proxy/dist/linux/hk.ysk.cws.proxy_*.deb
 
 | 品牌 | 型號 | 手機傳輸 |
 | --- | --- | --- |
-| Ledger | Nano X、Flex、Stax、Nano Gen5 | 藍牙 APDU |
-| Trezor | Safe 7 | 藍牙 THP |
-| OneKey | Classic、Classic 1s、Pure、Touch、Pro（V1）；Pro 2、Neo（V2） | 藍牙 protobuf |
+| Ledger | Nano X、Flex、Stax、Nano Gen5 | 藍牙 APDU · 有線 USB HID（`CWSU`） |
+| Trezor | Safe 7 | 藍牙 THP · 有線 USB Protobuf（`CWSU`） |
+| OneKey | Classic、Classic 1s、Pure、Touch、Pro（V1）；Pro 2、Neo（V2） | 藍牙 protobuf · 有線 USB HID（`CWSU`） |
 
 OneKey Mini 沒有藍牙，本軟件不予模擬。
 

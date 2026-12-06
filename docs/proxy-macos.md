@@ -98,7 +98,9 @@ The `--ui-port` flag belongs to `cws-proxy` and `yarn proxy`, the Linux and Wind
 
 ## First session
 
-Press Start in the top HUD (or enable **Auto-start scan on launch** in `⚙ Settings`). The page lists nearby CWS phones with visual RSSI signal bars, advertised name, model badge, and Bluetooth id. Choose one phone to lock onto it, and optionally save an alias bookmark for 1-click switching.
+Press Start in the top HUD (or enable **Auto-start scan on launch** in `⚙ Settings`). The page lists nearby CWS phones over Bluetooth (with visual RSSI signal bars, advertised name, model badge, and Bluetooth id) as well as cabled **Wired USB** phones (`⚡ ... (USB)`). Choose one phone to lock onto it, and optionally save an alias bookmark for 1-click switching.
+
+For **Wired USB** (`usbmuxd` on iOS, `ADB` on Android; see [wired-usb.md](wired-usb.md)), start **Wired USB** on the phone, run `yarn usb-forward` in a macOS terminal so the sandboxed `CWS Proxy.app` reaches the USB mux on `127.0.0.1:21326`, and pick the `⚡ ... (USB)` entry.
 
 The lock file is `~/Library/Application Support/CWS Proxy/ble-lock.json` and persistent preferences/bookmarks live in `~/Library/Application Support/CWS Proxy/proxy-settings.json` (`0600`). Neither file stores a seed. If the phone changes its address, or macOS issues a new peripheral id, pick the phone again.
 
@@ -226,7 +228,9 @@ open "/Applications/CWS Proxy.app"
 
 ### 第一次使用
 
-於頂部狀態列按下「開始」（或於「⚙ 設定」開啟「啟動程式時自動開始掃描及重連」）。左欄會列出附近的 CWS 電話，顯示訊號格數（RSSI）、廣播名稱、型號標籤與藍牙識別碼。選擇一部電話即可鎖定連線，並可加入常用電話書籤以便日後一鍵切換。
+於頂部狀態列按下「開始」（或於「⚙ 設定」開啟「啟動程式時自動開始掃描及重連」）。左欄會列出附近的藍牙 CWS 電話（顯示訊號格數 RSSI、廣播名稱、型號標籤與藍牙識別碼）及有線連接的 **USB 有線** 電話（`⚡ ... (USB)`）。選擇一部電話即可鎖定連線，並可加入常用電話書籤以便日後一鍵切換。
+
+若使用 **有線 USB 模式**（iOS `usbmuxd`、Android `ADB`；詳見 [wired-usb.md](wired-usb.md)），請先在手機開啟「USB 有線」並按下「啟動有線 USB 模擬」，再於 macOS 終端機執行 `yarn usb-forward` 將 USB 多工器轉發至 `127.0.0.1:21326`，即可在沙盒版 `CWS Proxy.app` 清單選取 `⚡ ... (USB)`。
 
 鎖定檔位於 `~/Library/Application Support/CWS Proxy/ble-lock.json`，偏好設定與書籤檔位於 `~/Library/Application Support/CWS Proxy/proxy-settings.json`（權限均為 `0600`），兩者均不含種子。若電話更換位址，或 macOS 發出新的周邊識別碼，請重新選取電話。
 

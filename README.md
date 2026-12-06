@@ -12,7 +12,7 @@ Phone bundle `hk.ysk.cws` · CWS Proxy bundle `hk.ysk.cws.proxy`
 
 Repository: [github.com/yanshekki/ysk-cold-wallet-simulator](https://github.com/yanshekki/ysk-cold-wallet-simulator/)
 
-A phone application for developers and wallet teams who need to test interoperability with selected Bluetooth hardware wallets.
+A phone application for developers and wallet teams who need to test interoperability with selected Bluetooth and USB hardware wallets.
 
 The phone seals a BIP-39, SLIP-39, or raw BIP-32 test secret in operating-system secure storage (`cws-v3` `AES-256-GCM-SIV` envelope with two-phase lossless migration) and speaks the vendor protocol with simulated hardware displays. A desktop proxy can present that phone as a USB HID device. Account data and air-gap signatures can also leave the phone as animated UR, BBQr, or SeedQR codes.
 
@@ -51,8 +51,8 @@ Use a physical Android or iOS phone. A simulator and Expo Go cannot advertise Bl
 
 1. Install from [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws), the [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492), or the [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk), or build the phone app from source.
 2. Accept the warning, unlock, choose a model, and use a secret that does not control real assets.
-3. Start advertising, then connect the third-party wallet over Bluetooth.
-4. For desktop WebHID, start CWS Proxy (the macOS app, Ubuntu `cws-proxy` from the `.deb`, or `yarn proxy` on Linux) and press Start. Pick the phone in the Bluetooth list. Chrome can then open the virtual USB device. The local page is `http://127.0.0.1:8788`.
+3. Start advertising (for Bluetooth hosts), or open the **Wired USB** tab and press **Start Wired USB** when connecting to a desktop over a USB cable ([docs/wired-usb.md](docs/wired-usb.md)).
+4. For desktop WebHID, start CWS Proxy (the macOS app, Ubuntu `cws-proxy` from the `.deb`, or `yarn proxy` on Linux) and press Start. Pick the phone in the device list (`⚡ ... (USB)` for a cabled `usbmuxd` / `ADB` phone, or the Bluetooth advertiser; on macOS App Sandbox run `yarn usb-forward` in a terminal for USB). Chrome can then open the virtual USB device. The local page is `http://127.0.0.1:8788`.
 
 Start lists nearby CWS phones: advertised name, the Bluetooth id, and RSSI when the operating system reports it. Choose one phone. The proxy locks to that id until you press Unlock / Change device. The lock file stores the Bluetooth id and the advertised name, not a seed (`~/Library/Application Support/CWS Proxy/ble-lock.json` on macOS, `~/.config/cws-proxy/ble-lock.json` on Linux, or `$XDG_CONFIG_HOME/cws-proxy/ble-lock.json` when that variable is set). macOS needs Bluetooth permission for that copy of CWS Proxy. The proxy only forwards bytes. Signing stays on the phone. Details are in [docs/security.md](docs/security.md) and [docs/proxy-macos.md](docs/proxy-macos.md).
 
@@ -112,7 +112,7 @@ dpkg-deb -c apps/proxy/dist/linux/hk.ysk.cws.proxy_*.deb
 bash apps/proxy/linux/check-deb.sh apps/proxy/dist/linux/hk.ysk.cws.proxy_*.deb
 ```
 
-After install, `cws-proxy --help` should print usage, and `/usr/lib/udev/rules.d/99-cws-uhid.rules` should match the source rule. Opening `/dev/uhid` still needs membership in `plugdev` and a new login. A full HID session also needs the phone advertising over Bluetooth.
+After install, `cws-proxy --help` should print usage, and `/usr/lib/udev/rules.d/99-cws-uhid.rules` should match the source rule. Opening `/dev/uhid` still needs membership in `plugdev` and a new login. A full HID session also needs the phone connected over Wired USB (`usbmuxd` / `ADB`) or advertising over Bluetooth.
 
 `bash apps/proxy/linux/check-deb.sh` with no arguments builds a layout-check `.deb` whose Node binary and native addon are ELF stubs. Use that only to inspect the archive on a machine that cannot compile the Linux addon. Do not install it.
 
@@ -124,9 +124,9 @@ The package does not contain a seed, a keystore, or a provisioning profile. Seed
 
 | Brand | Models | Phone transport |
 | --- | --- | --- |
-| Ledger | Nano X, Flex, Stax, Nano Gen5 | BLE APDU |
-| Trezor | Safe 7 | BLE THP |
-| OneKey | Classic, Classic 1s, Pure, Touch, Pro (V1); Pro 2, Neo (V2) | BLE protobuf |
+| Ledger | Nano X, Flex, Stax, Nano Gen5 | BLE APDU · Wired USB HID (`CWSU`) |
+| Trezor | Safe 7 | BLE THP · Wired USB Protobuf (`CWSU`) |
+| OneKey | Classic, Classic 1s, Pure, Touch, Pro (V1); Pro 2, Neo (V2) | BLE protobuf · Wired USB HID (`CWSU`) |
 
 OneKey Mini has no BLE radio and is not simulated.
 

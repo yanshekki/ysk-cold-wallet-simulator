@@ -18,8 +18,10 @@ Virtual HID needs Linux /dev/uhid. It is not implemented on Windows.
 This package does not run on Windows, and this repository does not publish
 a Windows installer.
 
-The phone link uses BlueZ. Install still succeeds when no phone is nearby.
-Press Start in the local page after the phone is advertising.
+The phone link uses Wired USB (Apple usbmuxd / Android ADB on port 21326) or
+BlueZ Bluetooth LE. Install still succeeds when no phone is nearby, and Wired
+USB works on machines with no Bluetooth adapter. Press Start in the local page
+after starting Wired USB or Bluetooth advertising on the phone.
 
 Seeds are not absolutely safe. This is a simulator for interoperability
 tests. Do not hold real digital assets with it. The package does not

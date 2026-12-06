@@ -20,7 +20,7 @@ Suite sends **317** after the witness. 314 is the auxiliary-data supplement the 
 
 Trezor Safe 7 Features report **2.13.1**. Solana `SolanaSignTx` (904) parses SIMD-0385 v1 (`0x81`) and rejects a sysvar slot that is not the named sysvar or is an ALT reference (`core/v2.13.1` `4289e23`). Garbage bytes and version 2 fail as `DataError` / `Invalid transaction` before ButtonRequest. KEEP: CIP-0129 DRep display (CWS Cardano sign still rejects certificates), SLIP-24 Cardano change outputs, Omni (CWS never advertised it), and post-tag coin removals on unreleased main.
 
-THP pairing and code-entry ids 1008–1010 and 1018–1028 match `ThpMessageType`. `ThpCreateNewSession` is 1000. KEEP: QR-code pairing (1032/1033) and NFC pairing (1040/1041) are not implemented.
+THP pairing and code-entry ids 1008–1010 and 1018–1028 match `ThpMessageType`. `ThpCreateNewSession` is 1000. KEEP: QR-code pairing (1032/1033) and NFC pairing (1040/1041) are not implemented. In 1.3.0 (build 21), `TrezorThpProtocolHandler.handleUsbMessage` also exposes direct session-`0` application protobuf dispatch for 64-byte `0x3f 0x23 0x23` USB HID reports (`createUsbDeviceSession` over `CWSU`, `docs/wired-usb.md`), matching classic USB HID and `trezord` without THP Noise XX pairing.
 
 Binance message ids 700/701/704/709 are not in current `MessageType.py`. KEEP: they stay for older firmware and are not claimed against today's enum.
 
@@ -30,7 +30,7 @@ Protobuf field layouts beyond these ids were not re-decoded in this pass. A matc
 
 The same Cardano ids were checked against [OneKeyHQ/firmware-pro `MessageType.py`](https://github.com/OneKeyHQ/firmware-pro/blob/main/core/src/trezor/enums/MessageType.py). `CardanoTxHostAck` is 317 there too. The other 113 ids in `packages/protocol-onekey/src/messages.ts` matched that file, including the OneKey ranges (`SolanaGetAddress` 10100, `TronGetAddress` 10501, `SignPsbt` 10052, `OnekeyGetFeatures` 10025). OneKey is not given Trezor's Solana id 904.
 
-V1 framing (`3F2323`) and V2 chunked frames are what the OneKey handler already switches on. This pass did not find a second id mismatch.
+V1 framing (`3F2323`) and V2 chunked frames are what the OneKey handler already switches on. This pass did not find a second id mismatch. In 1.3.0 (build 21), `createUsbDeviceSession` pairs `OneKeyUsbBleBridge` with `OneKeyV1ProtocolHandler` on the phone so both V1 and V2 travel as 64-byte `0x3f` USB HID reports over `CWSU`.
 
 A Proxy test sends a V2 ping larger than one HID report and checks that `Success` still echoes the message. It does not decode 20106, 20107, 20120, or 10106.
 

@@ -14,12 +14,12 @@ Open a GitHub issue on this repository. Describe the impact and the versions. Do
 
 - Run `yarn test` for the workspaces you touch. Protocol changes need the package tests. Phone UI changes should keep the Maestro flows honest. Proxy page changes can use `yarn workspace @cws/proxy test:e2e`.
 - Do not add a recovery phrase, passphrase, keystore, provisioning profile, `.env` file, or upload password. Tests must use the public test vectors already in the suite, not a secret from a device.
-- Do not commit `chrome/`, `DerivedData/`, `apps/proxy/dist/`, `apps/mobile/android/`, or `apps/mobile/ios/`. Those are local. The root `.gitignore` already excludes keystores, profiles, and `.env` files.
+- Do not commit `chrome/`, `DerivedData/`, `apps/proxy/dist/`, `apps/mobile/android/`, or `apps/mobile/ios/`. Those generated folders are local; Expo native modules under `apps/mobile/modules/*` are tracked in git. The root `.gitignore` already excludes keystores, profiles, and `.env` files.
 - The Apple team identifier in the phone app and the macOS proxy is the publisher’s team. A fork that signs its own build must replace it. Do not add a personal certificate common name to `package.json` or to shell scripts. Pass the identity in the environment when a script requires it.
 - User-facing copy and Traditional Chinese identifiers belong exclusively in `zh-HK` (`apps/mobile/src/i18n/locales/zh-HK.ts`, `apps/proxy/ui/i18n.js`, and `@cws/sdk` wordlists). Use formal Hong Kong written Traditional Chinese, not a transcription of speech, and not Simplified Chinese.
 - If a mitigation would stop a third-party wallet from connecting or from listing accounts, say so in the pull request and leave the compatible path in place.
 
-Phone build steps are in the [README](README.md) quick start. The macOS CWS Proxy app is [docs/proxy-macos.md](docs/proxy-macos.md). What a handset run did and did not cover is in [docs/testing.md](docs/testing.md).
+Phone build steps are in the [README](README.md) quick start. Wired USB setup is [docs/wired-usb.md](docs/wired-usb.md), and the macOS CWS Proxy app is [docs/proxy-macos.md](docs/proxy-macos.md). What a handset run did and did not cover is in [docs/testing.md](docs/testing.md).
 
 ## Signing material stays out of git
 

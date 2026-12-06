@@ -19,7 +19,7 @@ This is progress toward Phantom, Rabby, and MetaMask mobile. It is not a secure 
 | Android `FLAG_SECURE` in release. iOS/Android top-level `PrivacyCurtain` on app switcher, plus iOS capture warning | Pass. The iOS warn-only choice is intentional | `preventScreenCapture` blacks the live window whenever iOS reports a capture, including mirroring and Control Center. CWS keeps live mirroring unblocked, warns on capture, and overlays an opaque `PrivacyCurtain` when leaving active foreground state. Another camera can photograph the screen. Debug Android skips `FLAG_SECURE` only while `__DEV__` is true |
 | Release manifest blocks `SYSTEM_ALERT_WINDOW` | Pass | Debug still allows cleartext traffic for Metro. Release does not merge that manifest |
 | Public account and xpub reads confirm on the phone | Pass for the phone policy | Firmware P1=0 stays silent in protocol tests. The phone sets `confirmSilentPublic`. One confirm covers that read plus the next 15 public reads for 60 seconds. It does not cover a signature. Disconnect and lock clear the batch. This is not a Ledger wire MATCH |
-| BLE link key where the OS exposes it. Session cleared on disconnect | Pass, with a gap | iOS CoreBluetooth does not expose the bond, so those hosts use the phone confirm. Disconnect resets the link, the allowed central, and the pairing code. It does not wipe the vault |
+| BLE link key where the OS exposes it; Wired USB bound to `127.0.0.1` loopback. Session cleared on disconnect | Pass, with a gap | iOS CoreBluetooth does not expose the bond, so those hosts use the phone confirm. Wired USB (`127.0.0.1:21326` `INADDR_LOOPBACK`) accepts only local `usbmuxd` / `ADB` USB cable tunnels with no Wi-Fi/LAN listener; Trezor over Wired USB uses classic USB Protobuf (`session 0`) without a BLE THP pairing code while still requiring phone confirmation on signatures. Disconnect resets the link, the allowed central, the public-read batch, and any pairing code. It does not wipe the vault |
 | VoiceOver and TalkBack do not speak the recovery words | Pass | The grid label is `Recovery word N`. The letters stay on screen for the person looking at it |
 | Proxy does not store a seed and redacts mnemonic-like lines and long hex in its log | Pass | The proxy still forwards every APDU the phone accepts. It is transport only |
 
@@ -54,7 +54,7 @@ Release writes set `requireAuthentication`. The decision is `keychainRequiresAut
 ## Platform limits
 
 - **iOS screenshots and mirroring.** Warn-only is intentional. `preventScreenCapture` paints the live window black whenever iOS reports a capture, including mirroring and Control Center. CWS blurs the app switcher and shows a warning instead. Another camera can photograph the screen. There is no polling loop. Android release still sets `FLAG_SECURE`. That skip is `__DEV__` only.
-- **iOS BLE link key.** The operating system does not expose it. A signature still requires confirmation of the host when the link key is absent. Disconnect clears the link, the allowed central, and the pairing code. The link is not bound to an OS pairing key on iOS.
+- **iOS BLE link key & Wired USB trust.** iOS does not expose a BLE bond key, so unbonded BLE hosts require confirmation on the phone before signing. Wired USB (`docs/wired-usb.md`) binds strictly to `127.0.0.1:21326` on the phone and relies on physical USB host trust (`usbmuxd` Trust This Computer on iOS, `ADB` USB debugging authorization on Android); any process on a trusted USB host can send commands over that tunnel, while signatures and seed exports still require confirmation on the phone. Disconnect clears the link, the allowed central, the public-read batch, and the pairing code.
 - **Proxy.** The desktop app does not write a seed to disk. Its status log redacts a 12-or-more-word line and hex runs of 64 characters or more. It still forwards host APDUs to the phone.
 - **Debug builds.** `SYSTEM_ALERT_WINDOW` is absent from the debug manifest and from the release manifest. Debug still allows cleartext traffic so Metro can load the bundle. Release does not merge the debug manifest. The screenshot listener declares `DETECT_SCREEN_CAPTURE`. That is not an overlay permission.
 - **Release signing.** A Play upload build is signed from the publisher’s environment. This repository contains no keystore and no upload password. If that configuration is absent, release packaging fails instead of signing with the debug key. A debug phone does not prove the release authenticator prompt.
@@ -95,7 +95,7 @@ Anyone who can unlock the phone, debug the process, photograph the screen, or co
 | Android 正式組建設定 `FLAG_SECURE`。iOS／Android 頂層 `PrivacyCurtain` 遮蔽切換器畫面，iOS 另於擷取時警告 | 通過。iOS 只警告是有意的 | `preventScreenCapture` 會在 iOS 報告擷取時把即時視窗塗黑，包括鏡像與控制中心。CWS 保留即時鏡像，改於離開前景時覆蓋不透明 `PrivacyCurtain` 並於截圖時警告。另一部相機仍可拍下螢幕。Android 除錯組建只在 `__DEV__` 為真時略過 `FLAG_SECURE` |
 | 正式清單阻擋 `SYSTEM_ALERT_WINDOW` | 通過 | 除錯組建仍允許明文流量，以便 Metro。正式組建不會合併該清單 |
 | 手機確認公開帳戶與擴展公鑰讀取 | 就手機政策而言通過 | 韌體 P1=0 在協議測試中仍保持靜默。手機設定 `confirmSilentPublic`。一次確認涵蓋該次讀取，以及其後 60 秒內的 15 次公開讀取。它不包括簽署。斷線與鎖定會清掉這一批。這不是 Ledger 傳輸位元組上的 MATCH |
-| 作業系統有提供時使用 BLE 連結金鑰。斷線時清除工作階段 | 通過，並有一項缺口 | iOS CoreBluetooth 不提供綁定，因此那些主機改用手機確認。斷線會重設連結、允許的中心裝置及配對碼。它不會清掉種子庫 |
+| 作業系統有提供時使用 BLE 連結金鑰；有線 USB 僅綁定 `127.0.0.1` 本機迴路。斷線時清除工作階段 | 通過，並有一項缺口 | iOS CoreBluetooth 不提供綁定，因此那些主機改用手機確認。有線 USB（`127.0.0.1:21326` `INADDR_LOOPBACK`）僅接受本機 `usbmuxd`／`ADB` 實體 USB 線轉發而不監聽區域網路；Trezor 於有線 USB 採用傳統 USB Protobuf（工作階段 `0`）免除藍牙 THP 配對碼，簽署仍須手機確認。斷線會重設連結、允許的中心裝置、公開讀取批次及配對碼。它不會清掉種子庫 |
 | VoiceOver 與 TalkBack 不讀出復原詞 | 通過 | 格子的標籤是 `Recovery word N`。字母仍留在畫面上，給看着螢幕的人 |
 | 代理程式不儲存種子，並在紀錄中遮去像助記詞的行與長十六進制 | 通過 | 代理程式仍會轉送手機接受的每一條 APDU。它只是傳輸 |
 
@@ -109,7 +109,7 @@ Anyone who can unlock the phone, debug the process, photograph the screen, or co
 
 ### 為相容而保留的風險
 
-關閉下列項目會令真實錢包無法連線。它們是殘餘風險。1.2.1 並不宣稱已消除它們。
+關閉下列項目會令真實錢包無法連線。它們是殘餘風險。1.3.0 並不宣稱已消除它們。
 
 **WebHID。** 代理程式把 HID 報告轉成 APDU 送到手機。沒有指令允許清單。你在 Chrome 連接的網站可以發送手機已實現的任何指令，包括韌體上屬靜默的地址或擴展公鑰讀取。簽署與種子匯出仍須等手機。
 
@@ -122,14 +122,14 @@ Anyone who can unlock the phone, debug the process, photograph the screen, or co
 ### 平台限制
 
 - **iOS 截圖與鏡像。** 只警告是有意的。`preventScreenCapture` 會在 iOS 報告擷取時把即時視窗塗黑，包括鏡像與控制中心。CWS 改為模糊應用程式切換器並顯示警告。另一部相機仍可拍下螢幕。沒有輪詢迴圈。Android 正式組建仍設定 `FLAG_SECURE`。該略過只在 `__DEV__`。
-- **iOS BLE 連結金鑰。** 作業系統不提供它。沒有連結金鑰時，簽署仍須確認主機。斷線會清掉連結、允許的中心裝置及配對碼。iOS 上的連結並不綁定作業系統的配對金鑰。
+- **iOS BLE 連結金鑰與有線 USB 信任。** iOS 不提供藍牙綁定金鑰，未綁定的藍牙主機在簽署前須於手機確認。有線 USB（見 [wired-usb.md](wired-usb.md)）在手機上嚴格綁定 `127.0.0.1:21326`，依賴實體 USB 主機信任（iOS「信任這部電腦」`usbmuxd`、Android「USB 偵錯」`ADB` 授權）；已獲信任電腦上的行程可經該通道發送指令，惟簽署與種子匯出仍須在手機確認。斷線會清掉連結、允許的中心裝置、公開讀取批次及配對碼。
 - **代理程式。** 桌面應用程式不會把種子寫入磁碟。狀態紀錄會遮去 12 個詞或以上的一行，以及 64 個字元或以上的十六進制。它仍會把主機的 APDU 轉送到手機。
 - **除錯組建。** `SYSTEM_ALERT_WINDOW` 不在除錯清單，亦不在正式清單。除錯組建仍允許明文流量，以便 Metro 載入套件。正式組建不會合併除錯清單。截圖監聽聲明 `DETECT_SCREEN_CAPTURE`。這不是浮動視窗權限。
 - **正式簽署。** Play 上架組建由發行者的環境簽署。本版本庫沒有金鑰庫，亦沒有上載密碼。該設定缺席時，正式包裝會失敗，而不會改用除錯金鑰。除錯手機不能證明正式組建的認證提示。
 
 ### 已知的主機缺口
 
-這些缺口在 1.2.1 仍然開放。它們在 1.1.0 已經開放。它們是可用性缺口，不是取消公開讀取確認的理由。
+這些缺口在 1.3.0 仍然開放。它們在 1.1.0 已經開放。它們是可用性缺口，不是取消公開讀取確認的理由。
 
 - Phantom 連線後可能無法完成解鎖。
 - Rabby 的相機仍可能掃不到手機二維碼。靜態帳戶 PNG 是 ECC M、四模組安靜區、8 像素模組、黑白（`qrPng.ts`）。2026-10-31，主機 `ki-mac-mini` 為 OneKey 與 Keystone 帳戶設定編碼了該 PNG。本機 `zbarimg` 0.23.95 解出了兩個檔案。那不是錢包掃描。Rabby 沒有開啟：Chrome 的擴充功能目錄回傳 `Operation not permitted`，未載入解包的 Rabby 0.94.13。OneKey.app 6.6.3 沒有得到掃描工作階段。沒有安裝 Keystone 錢包應用程式。Continuity Camera 列為實驗室的 iPhone，Preview 顯示了 PNG，ffmpeg 卻逾時而沒有影格。該次嘗試在 [testing.md](testing.md) 是只限主機的 KEEP。未實現的 Keystone UR 類型不在匯出之內。

@@ -88,25 +88,27 @@ Source: [OneKey low-level transport](https://developer.onekey.so/en/hardware-sdk
 ```
 ysk-cold-wallet-simulator/
 ├── apps/
-│   ├── mobile/                 # Expo app (BLE peripheral + vault + QR)
-│   └── proxy/                  # Local HID/BLE daemon + macOS CWS Proxy + testnet host catalog
+│   ├── mobile/                 # Expo app (BLE peripheral + Wired USB cws-usb-gadget + vault + QR)
+│   │   └── modules/cws-usb-gadget/ # Native iOS (usbmuxd) & Android (ADB) 127.0.0.1 loopback socket module
+│   └── proxy/                  # Local HID/BLE/USB daemon + macOS CWS Proxy + usbForward + testnet host catalog
 ├── packages/
-│   ├── contracts/              # Shared types (SeedSlot, Bip39Language with zh-HK) + derivation/preview/EIP-712
-│   ├── sdk/                    # createHandler, 5-source entropyEngine, vaultCrypto (cws-v3), wordlists, slip39, bip85, proFormats, QR
+│   ├── contracts/              # Shared types (SeedSlot, Bip39Language with zh-HK, usbTunnel CWSU) + derivation/preview/EIP-712
+│   ├── sdk/                    # createHandler, createUsbDeviceSession, 5-source entropyEngine, vaultCrypto (cws-v3), wordlists, slip39, bip85, proFormats, QR
 │   ├── ui/                     # Precision Bench UI (HardwareDisplay, SegmentedControl, SigningModal, DeviceCard, LogEditor)
-│   ├── protocol-ledger/        # Ledger APDU + BLE framing
-│   ├── protocol-trezor/        # THP (Noise XX + protobuf)
-│   ├── protocol-onekey/        # OneKey V1 + V2
+│   ├── protocol-ledger/        # Ledger APDU + BLE & 64B USB HID framing
+│   ├── protocol-trezor/        # THP (Noise XX + protobuf) + direct USB Protobuf (handleUsbMessage)
+│   ├── protocol-onekey/        # OneKey V1 + V2 + 64B USB HID bridge
 │   ├── protocol-qr/            # UR / BBQR / PSBT / crypto-seed air-gap codecs
 │   └── native-proxy/           # Rust BLE central + HID gadget used by apps/proxy
 └── docs/
-    └── ARCHITECTURE.md
+    ├── ARCHITECTURE.md
+    └── wired-usb.md
 ```
 
 **Principles:**
 - Protocol packages contain real protocol logic (no mocks)
-- `createHandler` in `@cws/sdk` is the BLE factory; QR export/scan is `exportQrAccountWithPolicy` / `QrAirgapSession`
-- App owns BLE lifecycle, SecureStore vault, and session passphrase (RAM only)
+- `createHandler` in `@cws/sdk` is the BLE factory; `createUsbDeviceSession` is the 64-byte USB HID factory; QR export/scan is `exportQrAccountWithPolicy` / `QrAirgapSession`
+- App owns BLE & Wired USB lifecycle, SecureStore vault, and session passphrase (RAM only)
 - UI is mostly presentation; signing always goes through `ConfirmationPort` → `SigningModal`
 - `contracts` is the shared type + preview layer, not types-only (RLP/ERC-20/EIP-712 live there so protocol-ledger does not import protocol-qr for hashing)
 
@@ -130,6 +132,17 @@ ysk-cold-wallet-simulator/
 **Android and iOS:** The phone advertises only while the app is on screen. The Android connected-device foreground service is removed, and iOS background modes are not set. Simulators and Expo Go cannot advertise BLE.
 
 **BLE link:** This build does not use LE Secure Connections. A host that speaks the vendor protocol can continue after GATT is up. That is not a genuine-device attestation. Ledger Live’s genuine check is not expected to pass. Seeds are not absolutely safe. See `docs/security.md`.
+
+---
+
+### 3B. Wired USB Tunnel Layer (`CWSU` & `cws-usb-gadget`)
+
+Stock iOS (XNU) and stock Android (SELinux) lock the USB Device Controller `VID/PID` descriptors to the OS, so App Store and Google Play apps cannot enumerate directly as `0x2c97` or `0x1209` USB HID hardware without desktop software. Instead, CWS 1.3.0 provides a store-compliant loopback USB tunnel (`docs/wired-usb.md`):
+
+1. **Phone listener (`apps/mobile/modules/cws-usb-gadget`)**: Binds a standard TCP server strictly to `127.0.0.1:21326` (`INADDR_LOOPBACK` POSIX socket in `CwsUsbGadgetModule.swift` on iOS; `java.net.ServerSocket` in `CwsUsbGadgetModule.kt` on Android). No LAN/Wi-Fi exposure and no Local Network permission prompt.
+2. **Phone 64-byte HID session (`createUsbDeviceSession` in `@cws/sdk`)**: Processes normalized 64-byte USB HID Output reports and emits 64-byte Input reports for Ledger (`0x0101` channel + `0x05` APDU), Trezor (`0x3f 0x23 0x23` USB Protobuf via `TrezorThpProtocolHandler.handleUsbMessage` on session `0`, bypassing BLE THP Noise XX pairing), and OneKey (`0x3f` V1 `3F2323` and V2 `5A` CRC frames).
+3. **`CWSU` framing (`packages/contracts/src/usbTunnel.ts`)**: 10-byte header (`"CWSU"` + version `1` + frame type + `u32be` length, max `65,536` bytes) carrying `HELLO` (`0x01`), `HID_REPORT` (`0x02`), `PING`/`PONG` (`0x03`/`0x04`), and Ledger `APP_STATE` (`0x05`).
+4. **Desktop discovery (`apps/proxy/src/usbMux.ts` & `usbTransport.ts`)**: Probes physical USB iPhones via `/var/run/usbmuxd` (`ListDevices` / `Connect`, ignoring Wi-Fi sync entries), USB Android phones via `adb forward tcp:0 tcp:21326`, and `127.0.0.1:21326` (via `yarn usb-forward` for the sandboxed macOS `CWS Proxy.app`). Passes 64-byte HID reports 1:1 to `VirtualHid` and supports `trezord` (`127.0.0.1:21325`) plus the built-in Testnet Host even when Bluetooth hardware is absent.
 
 ---
 
@@ -234,9 +247,9 @@ QR air-gap does not speak Ledger `GET_VERSION`. The desktop proxy forwards HID t
 ## 7. App Flow
 
 1. **Unlock** — OS biometric / device passcode (debug skip in development)
-2. **Device** — Pick a BLE model (`DeviceCard`), optional session passphrase, Start advertising
+2. **Device** — Pick a model (`DeviceCard`), optional session passphrase, and either **Start advertising** (Bluetooth) or open the **Wired USB** tab and press **Start Wired USB** (`127.0.0.1:21326`)
 3. **Seed Vault** — Generate / import BIP39 or SLIP-39, HD inspect
-4. **Host** — On macOS, virtual HID is the CWS Proxy app (`docs/proxy-macos.md`, with `MenuBarExtra` keep-alive and `0600` token-authenticated Unix sockets). On Linux, `uhid` is `yarn proxy` or the Ubuntu package `hk.ysk.cws.proxy`. The unified **Precision Bench Workbench** places the simulated hardware mirror & Bluetooth bookmark picker, **Testnet host** (Ledger, OneKey V1/V2, Trezor THP, replay, and custom Raw APDU sender), and real-time semantic packet decoder side by side on desktop (`>= 1024px`), with a dedicated **`⚙ Settings`** page (`proxy-settings.json`) for display/automation preferences, Environment Doctor checks, and Browser WebHID self-tests. Signing still confirms on the phone.
+4. **Host** — On macOS, virtual HID is the CWS Proxy app (`docs/proxy-macos.md`, with `MenuBarExtra` keep-alive, `0600` token-authenticated Unix sockets, and `yarn usb-forward` for Wired USB). On Linux, `uhid` is `yarn proxy` or the Ubuntu package `hk.ysk.cws.proxy`. The unified **Precision Bench Workbench** places the simulated hardware mirror & Wired USB / Bluetooth device picker, **Testnet host** (Ledger, OneKey V1/V2, Trezor THP / USB, replay, and custom Raw APDU sender), and real-time semantic packet decoder side by side on desktop (`>= 1024px`), with a dedicated **`⚙ Settings`** page (`proxy-settings.json`) for display/automation preferences, Environment Doctor checks, and Browser WebHID self-tests. Signing still confirms on the phone.
 5. **Signing Request** — `SigningModal` hold-to-confirm. Decoded EVM fields stay labeled. An exact ERC-20 transfer or approve shows the raw token amount; a PROVIDE_ERC20 ticker is labeled host-provided. Other calldata is not decoded. Long raw hex stays collapsed until it is expanded.
 6. **QR air-gap** — Export account UR / scan sign requests via `@cws/sdk` QR helpers
 7. **Stop** — Stop advertising, `resetLink`, wipe session seed
