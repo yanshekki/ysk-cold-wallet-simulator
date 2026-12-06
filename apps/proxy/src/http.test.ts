@@ -148,10 +148,18 @@ describe('proxy ui http', () => {
 
     const css = await fetch(`${server.url}/styles.css`);
     const styles = await css.text();
-    expect(styles).toContain('.dock .danger');
-    expect(styles).toContain('#ff5c7a');
-    expect(styles).toContain('html.native-shell .dock');
+    expect(styles).toContain('.power-btn.danger');
+    expect(styles).toContain('.tabs.mobile-only');
+    expect(styles).toContain('html.native-shell .stage');
     expect(js).toContain("get('native')");
+
+    const settingsRes = await fetch(`${server.url}/settings`);
+    expect(settingsRes.status).toBe(200);
+    expect(await settingsRes.json()).toMatchObject({ scanMs: 4000, logCap: 1000 });
+
+    const diagRes = await fetch(`${server.url}/diagnostics`);
+    expect(diagRes.status).toBe(200);
+    expect(await diagRes.json()).toMatchObject({ trezordPort: 21325 });
 
     const idleStatus = await fetch(`${server.url}/status`);
     expect(idleStatus.status).toBe(200);

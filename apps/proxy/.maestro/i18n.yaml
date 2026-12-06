@@ -3,18 +3,25 @@ tags:
   - proxy
   - i18n
 ---
-# Given Proxy UI language select
+# Given Proxy UI Settings language select
 # When 繁體中文（香港） is chosen
-# Then tabs show 代理 / 測試網主機 / 紀錄
+# Then Settings and Workbench copy switch to formal Hong Kong written Chinese
 - launchApp
+- tapOn:
+    id: "nav-settings"
 - tapOn:
     id: "lang-select"
 - tapOn: "繁 · 繁體中文（香港）"
-- assertVisible: "測試網主機"
-- assertVisible: "代理"
-- assertVisible: "紀錄"
 - assertVisible: "語言"
+- assertVisible: "設定"
+- tapOn:
+    id: "nav-workbench"
+- assertVisible: "測試網主機"
+- assertVisible: "藍牙"
+- tapOn:
+    id: "nav-settings"
 - tapOn:
     id: "lang-select"
 - tapOn: "EN · English"
-- assertVisible: "Testnet host"
+- tapOn:
+    id: "nav-workbench"

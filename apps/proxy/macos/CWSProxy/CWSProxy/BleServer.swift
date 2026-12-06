@@ -26,21 +26,23 @@ struct BleFrame: Codable {
   var timeoutMs: Int?
   var message: String?
   var rssi: Int?
+  var token: String?
 }
 
 final class BleServer {
   let socketPath: String
+  let expectedToken: String
   private let lock = NSLock()
   private let sendLock = NSLock()
   private var listenFd: Int32 = -1
   private var clientFd: Int32 = -1
   private var running = false
-  private var incoming = Data()
   private var scanSeq = 0
   private let central = BleCentral()
 
-  init(socketPath: String) {
+  init(socketPath: String, expectedToken: String) {
     self.socketPath = socketPath
+    self.expectedToken = expectedToken
     central.onNotify = { [weak self] data in
       self?.send(BleFrame(op: .notify, packet: data.base64EncodedString()))
     }
@@ -83,8 +85,10 @@ final class BleServer {
       Darwin.close(fd)
       throw HidError.listenFailed("ble bind: \(String(cString: strerror(errno)))")
     }
-    if Darwin.listen(fd, 1) != 0 {
+    _ = Darwin.chmod(socketPath, mode_t(S_IRUSR | S_IWUSR))
+    if Darwin.listen(fd, 4) != 0 {
       Darwin.close(fd)
+      unlink(socketPath)
       throw HidError.listenFailed("ble listen: \(String(cString: strerror(errno)))")
     }
     lock.lock()
@@ -139,46 +143,77 @@ final class BleServer {
         Darwin.close(fd)
         continue
       }
-      let previous = clientFd
-      clientFd = fd
-      incoming.removeAll(keepingCapacity: true)
       lock.unlock()
-      if previous >= 0 && previous != fd {
-        Darwin.shutdown(previous, SHUT_RDWR)
-        Darwin.close(previous)
-      }
       Thread.detachNewThread { [weak self] in
         self?.readLoop(fd)
       }
     }
   }
 
+  private func authorizeAndPromote(_ fd: Int32, token: String?) -> Bool {
+    guard expectedToken.isEmpty || token == expectedToken else {
+      return false
+    }
+    lock.lock()
+    if !running {
+      lock.unlock()
+      return false
+    }
+    let previous = clientFd
+    clientFd = fd
+    lock.unlock()
+    if previous >= 0 && previous != fd {
+      Darwin.shutdown(previous, SHUT_RDWR)
+      Darwin.close(previous)
+    }
+    return true
+  }
+
   private func readLoop(_ fd: Int32) {
+    var localIncoming = Data()
+    var authenticated = false
     while true {
       lock.lock()
-      let alive = running && clientFd == fd
+      let alive = running && (!authenticated || clientFd == fd)
       lock.unlock()
       if !alive {
+        Darwin.close(fd)
         return
       }
       var chunk = [UInt8](repeating: 0, count: 4096)
       let n = Darwin.recv(fd, &chunk, chunk.count, 0)
       if n <= 0 {
-        dropClient(fd)
+        if authenticated {
+          dropClient(fd)
+        } else {
+          Darwin.close(fd)
+        }
         return
       }
-      lock.lock()
-      incoming.append(contentsOf: chunk.prefix(n))
+      localIncoming.append(contentsOf: chunk.prefix(n))
       do {
-        let frames = try take(from: &incoming)
-        lock.unlock()
+        let frames = try take(from: &localIncoming)
         for frame in frames {
+          if !authenticated {
+            guard authorizeAndPromote(fd, token: frame.token) else {
+              Darwin.shutdown(fd, SHUT_RDWR)
+              Darwin.close(fd)
+              return
+            }
+            authenticated = true
+          } else if !expectedToken.isEmpty && frame.token != expectedToken {
+            dropClient(fd)
+            return
+          }
           handle(frame)
         }
       } catch {
-        lock.unlock()
-        send(BleFrame(op: .error, message: error.localizedDescription))
-        dropClient(fd)
+        if authenticated {
+          send(BleFrame(op: .error, message: error.localizedDescription))
+          dropClient(fd)
+        } else {
+          Darwin.close(fd)
+        }
         return
       }
     }
@@ -302,7 +337,6 @@ final class BleServer {
       return
     }
     clientFd = -1
-    incoming.removeAll(keepingCapacity: false)
     lock.unlock()
     if expected >= 0 {
       Darwin.close(expected)

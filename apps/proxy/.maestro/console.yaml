@@ -3,12 +3,10 @@ tags:
   - proxy
   - console
 ---
-# Given CWS Proxy Console
-# When filter chips and search are tapped
-# Then the log editor remains on screen
+# Given CWS Proxy Console & Settings
+# When filter chips, semantic decode, and search are tapped
+# Then the protocol monitor updates cleanly
 - launchApp
-- tapOn:
-    id: "tab-console"
 - tapOn:
     id: "log-filter-all"
 - tapOn:
@@ -22,9 +20,9 @@ tags:
 - tapOn:
     id: "log-filter-all"
 - tapOn:
-    id: "log-wrap"
+    id: "log-decode"
 - tapOn:
-    id: "log-follow"
+    id: "log-decode"
 - tapOn:
     id: "log-search"
 - inputText: "ble"

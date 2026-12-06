@@ -3,9 +3,15 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Brand } from '@cws/contracts';
+import { collectDiagnostics, type ProxyDiagnostics } from './diagnostics';
 import { parseLabBrand, type LabCatalog, type LabDraftInput } from './lab';
 import { loopbackHost, mutationAllowed } from './origin';
 import type { PairingGate } from './pairing';
+import {
+  defaultProxySettings,
+  type ProxySettings,
+  type ProxySettingsPatch,
+} from './proxySettings';
 import type { StatusBus } from './status';
 
 const MIME: Record<string, string> = {
@@ -24,15 +30,35 @@ const FILES: Record<string, string> = {
   '/app.js': 'app.js',
 };
 
+export type BookmarkMutation =
+  | {
+      action?: 'save';
+      id: string;
+      alias?: string;
+      name?: string;
+      brand?: Brand | null;
+      modelId?: string | null;
+    }
+  | {
+      action: 'delete';
+      id: string;
+    };
+
 export type UiCommands = {
   start(): void;
   stop(): void;
   labCatalog(requested?: Brand): LabCatalog;
   runLab(actionId: string, draft?: LabDraftInput): Promise<string>;
+  runRawApdu?(hexInput: string): Promise<string>;
   setOpenAppName(name: string): void;
   selectBle(id: string): void;
   unlockBle(): void;
   rescanBle(): void;
+  getSettings?(): ProxySettings;
+  updateSettings?(patch: ProxySettingsPatch): ProxySettings;
+  resetSettings?(): ProxySettings;
+  mutateBookmark?(mutation: BookmarkMutation): ProxySettings;
+  diagnostics?(boundPort: number): ProxyDiagnostics;
 };
 
 export type UiServer = {
@@ -81,6 +107,7 @@ export function startUiServer(opts: {
 }): Promise<UiServer> {
   const uiDir = opts.uiDir ?? defaultUiDir();
   const clients = new Set<http.ServerResponse>();
+  let boundPort = opts.port;
 
   const server = http.createServer((req, res) => {
     const method = req.method ?? 'GET';
@@ -97,8 +124,11 @@ export function startUiServer(opts: {
         host,
         origin: typeof req.headers.origin === 'string' ? req.headers.origin : undefined,
         'sec-fetch-site':
-          typeof req.headers['sec-fetch-site'] === 'string' ? req.headers['sec-fetch-site'] : undefined,
-        'x-cws-proxy': typeof req.headers['x-cws-proxy'] === 'string' ? req.headers['x-cws-proxy'] : undefined,
+          typeof req.headers['sec-fetch-site'] === 'string'
+            ? req.headers['sec-fetch-site']
+            : undefined,
+        'x-cws-proxy':
+          typeof req.headers['x-cws-proxy'] === 'string' ? req.headers['x-cws-proxy'] : undefined,
       })
     ) {
       res.statusCode = 403;
@@ -113,8 +143,108 @@ export function startUiServer(opts: {
       json(res, 200, opts.bus.snapshot());
       return;
     }
+    if (method === 'GET' && url.pathname === '/settings') {
+      const settings = opts.commands.getSettings
+        ? opts.commands.getSettings()
+        : defaultProxySettings();
+      json(res, 200, settings);
+      return;
+    }
+    if (method === 'GET' && url.pathname === '/diagnostics') {
+      const settings = opts.commands.getSettings
+        ? opts.commands.getSettings()
+        : defaultProxySettings();
+      const report = opts.commands.diagnostics
+        ? opts.commands.diagnostics(boundPort)
+        : collectDiagnostics({
+            status: opts.bus.snapshot(),
+            uiPort: boundPort,
+            trezordPort: settings.trezordPort,
+            skipHid: settings.skipHid,
+          });
+      json(res, 200, report);
+      return;
+    }
     if (method === 'GET' && url.pathname === '/lab/catalog') {
       json(res, 200, opts.commands.labCatalog(parseLabBrand(url.searchParams.get('brand'))));
+      return;
+    }
+    if (method === 'POST' && url.pathname === '/settings') {
+      void readBody(req)
+        .then((body) => {
+          let patch: ProxySettingsPatch = {};
+          try {
+            const parsed = body ? (JSON.parse(body) as unknown) : {};
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+              json(res, 400, { ok: false, error: 'invalid settings payload' });
+              return;
+            }
+            patch = parsed as ProxySettingsPatch;
+          } catch {
+            json(res, 400, { ok: false, error: 'invalid json' });
+            return;
+          }
+          const updated = opts.commands.updateSettings
+            ? opts.commands.updateSettings(patch)
+            : defaultProxySettings();
+          json(res, 200, { ok: true, settings: updated });
+        })
+        .catch((error) => {
+          if (!res.writableEnded) {
+            json(res, 413, { ok: false, error: error instanceof Error ? error.message : 'bad body' });
+          }
+        });
+      return;
+    }
+    if (method === 'POST' && url.pathname === '/settings/reset') {
+      const updated = opts.commands.resetSettings
+        ? opts.commands.resetSettings()
+        : defaultProxySettings();
+      json(res, 200, { ok: true, settings: updated });
+      return;
+    }
+    if (method === 'POST' && url.pathname === '/ble/bookmark') {
+      void readBody(req)
+        .then((body) => {
+          let parsed: Record<string, unknown>;
+          try {
+            const raw = body ? (JSON.parse(body) as unknown) : {};
+            if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+              json(res, 400, { ok: false, error: 'invalid bookmark payload' });
+              return;
+            }
+            parsed = raw as Record<string, unknown>;
+          } catch {
+            json(res, 400, { ok: false, error: 'invalid json' });
+            return;
+          }
+          const id = typeof parsed.id === 'string' ? parsed.id.trim() : '';
+          if (!id) {
+            json(res, 400, { ok: false, error: 'device id required' });
+            return;
+          }
+          const action = parsed.action === 'delete' ? 'delete' : 'save';
+          const settings = opts.commands.mutateBookmark
+            ? opts.commands.mutateBookmark(
+                action === 'delete'
+                  ? { action: 'delete', id }
+                  : {
+                      action: 'save',
+                      id,
+                      alias: typeof parsed.alias === 'string' ? parsed.alias : undefined,
+                      name: typeof parsed.name === 'string' ? parsed.name : undefined,
+                      brand: parseLabBrand(typeof parsed.brand === 'string' ? parsed.brand : null) ?? null,
+                      modelId: typeof parsed.modelId === 'string' ? parsed.modelId : null,
+                    },
+              )
+            : defaultProxySettings();
+          json(res, 200, { ok: true, settings });
+        })
+        .catch((error) => {
+          if (!res.writableEnded) {
+            json(res, 413, { ok: false, error: error instanceof Error ? error.message : 'bad body' });
+          }
+        });
       return;
     }
     if (method === 'POST' && url.pathname === '/lab/run') {
@@ -123,7 +253,9 @@ export function startUiServer(opts: {
           let actionId = '';
           let draft: LabDraftInput = {};
           try {
-            const parsed = body ? (JSON.parse(body) as { actionId?: unknown; draft?: LabDraftInput }) : {};
+            const parsed = body
+              ? (JSON.parse(body) as { actionId?: unknown; draft?: LabDraftInput })
+              : {};
             actionId = typeof parsed.actionId === 'string' ? parsed.actionId : '';
             if (parsed.draft && typeof parsed.draft === 'object') {
               draft = parsed.draft;
@@ -138,6 +270,40 @@ export function startUiServer(opts: {
           }
           try {
             const result = await opts.commands.runLab(actionId, draft);
+            json(res, 200, { ok: true, result });
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            json(res, 409, { ok: false, error: message });
+          }
+        })
+        .catch((error) => {
+          if (!res.writableEnded) {
+            json(res, 413, { ok: false, error: error instanceof Error ? error.message : 'bad body' });
+          }
+        });
+      return;
+    }
+    if (method === 'POST' && url.pathname === '/lab/raw-apdu') {
+      void readBody(req)
+        .then(async (body) => {
+          let hex = '';
+          try {
+            const parsed = body ? (JSON.parse(body) as { hex?: unknown }) : {};
+            hex = typeof parsed.hex === 'string' ? parsed.hex.trim() : '';
+          } catch {
+            json(res, 400, { ok: false, error: 'invalid json' });
+            return;
+          }
+          if (!hex) {
+            json(res, 400, { ok: false, error: 'hex required' });
+            return;
+          }
+          if (!opts.commands.runRawApdu) {
+            json(res, 409, { ok: false, error: 'Raw APDU unavailable' });
+            return;
+          }
+          try {
+            const result = await opts.commands.runRawApdu(hex);
             json(res, 200, { ok: true, result });
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
@@ -230,7 +396,7 @@ export function startUiServer(opts: {
         });
       return;
     }
-        if (method === 'POST' && url.pathname === '/stop') {
+    if (method === 'POST' && url.pathname === '/stop') {
       opts.commands.stop();
       json(res, 200, { ok: true, running: false });
       return;
@@ -295,6 +461,7 @@ export function startUiServer(opts: {
     server.listen(opts.port, '127.0.0.1', () => {
       const address = server.address();
       const bound = typeof address === 'object' && address ? address.port : opts.port;
+      boundPort = bound;
       resolve({
         port: bound,
         url: `http://127.0.0.1:${bound}`,
@@ -312,7 +479,11 @@ export function startUiServer(opts: {
   });
 }
 
-function writeSse(res: http.ServerResponse, bus: StatusBus, clients: Set<http.ServerResponse>): void {
+function writeSse(
+  res: http.ServerResponse,
+  bus: StatusBus,
+  clients: Set<http.ServerResponse>,
+): void {
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache, no-transform',

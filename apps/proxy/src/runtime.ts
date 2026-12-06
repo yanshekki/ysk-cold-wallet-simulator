@@ -13,6 +13,12 @@ export type RuntimeOptions = Omit<ProxyOptions, 'status' | 'bleTarget'> & {
   bleLockFile?: string;
 };
 
+export type RuntimeReconfigure = {
+  scanMs?: number;
+  skipHid?: boolean;
+  trezordPort?: number;
+};
+
 export type ProxyRuntime = {
   start(): void;
   stop(): void;
@@ -20,10 +26,12 @@ export type ProxyRuntime = {
   busy(): boolean;
   labCatalog(requested?: Brand): LabCatalog;
   runLab(actionId: string, draft?: LabDraftInput): Promise<string>;
+  runRawApdu(hexInput: string): Promise<string>;
   setOpenAppName(name: string): void;
   selectBle(id: string): void;
   unlockBle(): void;
   rescanBle(): void;
+  reconfigure(next: RuntimeReconfigure): void;
 };
 
 export function teeLog(log: LogFn, bus: StatusBus): LogFn {
@@ -50,6 +58,7 @@ export function createRuntime(
   let inFlight = false;
   let pendingStart = false;
   let lab: LabHandle | undefined;
+  let liveOptions: RuntimeOptions = { ...options };
   const nativeReady = options.nativeReady ?? true;
   const proxyLog = teeLog(log, bus);
   const holder: HidHolder = createHidHolder(options.skipHid);
@@ -83,9 +92,7 @@ export function createRuntime(
     holder.hid?.close();
     holder.hid = undefined;
     holder.model = undefined;
-    if (holder.hidState === 'up') {
-      holder.hidState = 'idle';
-    }
+    holder.hidState = liveOptions.skipHid ? 'skipped' : 'idle';
   };
   const onParentAbort = () => dropHid();
   parent.addEventListener('abort', onParentAbort);
@@ -113,7 +120,7 @@ export function createRuntime(
       bus.patch({ running: true, phase: 'scanning', error: null });
       proxyLog('start');
       loop = runProxy(io, proxyLog, session.signal, {
-        ...options,
+        ...liveOptions,
         bleTarget: target,
         persistHid: true,
         holder,
@@ -174,12 +181,19 @@ export function createRuntime(
       }
       return lab.run(actionId, draft);
     },
+    async runRawApdu(hexInput) {
+      if (!lab) {
+        throw new Error('Start the proxy and wait for GATT');
+      }
+      return lab.runRawApdu(hexInput);
+    },
     setOpenAppName(name) {
       const adapter = holder.adapter;
       if (!adapter) {
         throw new Error('HID adapter is not up');
       }
       adapter.setOpenAppName(name);
+      bus.patch({ openAppName: name.trim() || 'BOLOS' });
     },
     selectBle(id) {
       const trimmed = id.trim();
@@ -199,6 +213,25 @@ export function createRuntime(
     },
     rescanBle() {
       requireTarget().rescan();
+    },
+    reconfigure(next) {
+      const prevSkipHid = Boolean(liveOptions.skipHid);
+      const prevTrezord = liveOptions.trezordPort ?? 21325;
+      liveOptions = {
+        ...liveOptions,
+        ...(next.scanMs !== undefined ? { scanMs: next.scanMs } : {}),
+        ...(next.skipHid !== undefined ? { skipHid: next.skipHid } : {}),
+        ...(next.trezordPort !== undefined ? { trezordPort: next.trezordPort } : {}),
+      };
+      const skipChanged = Boolean(liveOptions.skipHid) !== prevSkipHid;
+      const portChanged = (liveOptions.trezordPort ?? 21325) !== prevTrezord;
+      if (skipChanged && liveOptions.skipHid) {
+        dropHid();
+        bus.patch({ hid: 'skipped', hidError: null });
+      }
+      if (inFlight && (skipChanged || portChanged)) {
+        runtime.start();
+      }
     },
   };
   return runtime;

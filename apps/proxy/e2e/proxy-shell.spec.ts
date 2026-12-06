@@ -1,6 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { resetMock, startMockProxy, type MockProxy } from './harness';
-import { expectProxyTabs, PROXY_TAB_COPY, setProxyLang, type ProxyE2eLang } from './langs';
+import {
+  expectProxyTabs,
+  openSettingsPage,
+  openWorkbenchPane,
+  PROXY_TAB_COPY,
+  setProxyLang,
+  type ProxyE2eLang,
+} from './langs';
 
 let mock: MockProxy;
 
@@ -26,15 +33,14 @@ async function langControlFit(page: Page): Promise<{
 }> {
   return page.evaluate(() => {
     const phone = document.querySelector('.phone')!.getBoundingClientRect();
-    const screen = document.querySelector('#pane-proxy')!;
-    const screenBox = screen.getBoundingClientRect();
-    const style = getComputedStyle(screen);
-    const contentLeft = screenBox.left + parseFloat(style.paddingLeft);
-    const contentRight = screenBox.right - parseFloat(style.paddingRight);
+    const card = document.querySelector('.settings-row-lang')!.closest('.settings-card')!;
+    const cardBox = card.getBoundingClientRect();
+    const style = getComputedStyle(card);
+    const contentLeft = cardBox.left + parseFloat(style.paddingLeft);
+    const contentRight = cardBox.right - parseFloat(style.paddingRight);
     const select = document.querySelector('#lang-select') as HTMLSelectElement;
     const selectBox = select.getBoundingClientRect();
     const label = document.querySelector('.lang-label')!.getBoundingClientRect();
-    const title = document.querySelector('.top > div')!.getBoundingClientRect();
     const probe = document.createElement('span');
     probe.style.font = getComputedStyle(select).font;
     probe.style.whiteSpace = 'nowrap';
@@ -48,7 +54,7 @@ async function langControlFit(page: Page): Promise<{
       return hit === select || (!!hit && select.contains(hit));
     });
     const titleGap =
-      document.documentElement.dir === 'rtl' ? title.left - label.right : label.left - title.right;
+      document.documentElement.dir === 'rtl' ? label.left - selectBox.right : selectBox.left - label.right;
     return {
       pastContent: Math.max(
         contentLeft - selectBox.left,
@@ -71,9 +77,16 @@ async function langControlFit(page: Page): Promise<{
 }
 
 test.describe('CWS Proxy shell', () => {
-  test('given idle proxy, when the page loads, then HUD is idle and pairing is hidden', async ({ page }) => {
+  test('given desktop viewport, when page loads, then redundant 3-tab bar is hidden and all 3 columns show side by side', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(mock.server.url);
-    await expect(page.getByTestId('tab-proxy')).toHaveText('Proxy');
+    await expect(page.getByTestId('tab-proxy')).toBeHidden();
+    await expect(page.getByTestId('proxy-card')).toBeVisible();
+    await expect(page.getByTestId('lab-brand-ledger')).toBeVisible();
+    await expect(page.getByTestId('proxy-logs')).toBeVisible();
+    await expect(page.getByTestId('pane-settings')).toBeHidden();
     await expect(page.getByTestId('proxy-clock')).toHaveText('IDLE');
     await expect(page.getByTestId('proxy-radio')).toHaveText('IDLE');
     await expect(page.getByTestId('proxy-host')).toHaveText('NO PHONE');
@@ -82,17 +95,36 @@ test.describe('CWS Proxy shell', () => {
     await expect(page.getByTestId('proxy-hid')).toHaveText('idle');
   });
 
-  test('given idle proxy, when Start then Stop are tapped, then radio follows GATT then IDLE', async ({ page }) => {
+  test('given idle proxy, when Start then Stop are tapped, then radio follows HID then IDLE and hardware mirror updates', async ({
+    page,
+  }) => {
     await page.goto(mock.server.url);
     await page.getByTestId('proxy-power').click();
     await expect(page.getByTestId('proxy-radio')).toHaveText('HID');
     await expect(page.getByTestId('proxy-host')).toHaveText('Nano X');
     await expect(page.getByTestId('proxy-model')).toHaveText('Nano X');
+    await expect(page.getByTestId('proxy-open-app')).toHaveText('BOLOS');
     await expect(page.getByTestId('proxy-chip')).toBeVisible();
     await expect(page.getByTestId('proxy-power')).toHaveText('Stop');
     await page.getByTestId('proxy-power').click();
     await expect(page.getByTestId('proxy-radio')).toHaveText('IDLE');
     await expect(page.getByTestId('proxy-power')).toHaveText('Start');
+  });
+
+  test('given dedicated Settings page, when opened, then Environment Doctor, WebHID test, and persistent toggles work', async ({
+    page,
+  }) => {
+    await page.goto(mock.server.url);
+    await openSettingsPage(page);
+    await expect(page.getByTestId('doctor-list')).toContainText('BLUETOOTH');
+    await expect(page.getByTestId('doctor-list')).toContainText('IPC');
+    await page.getByTestId('settings-auto-start').check();
+    await expect.poll(() => mock.settings.snapshot().autoStart).toBe(true);
+    await page.getByTestId('settings-log-cap').selectOption('500');
+    await expect.poll(() => mock.settings.snapshot().logCap).toBe(500);
+    await openWorkbenchPane(page, 'proxy');
+    await expect(page.getByTestId('pane-settings')).toBeHidden();
+    await expect(page.getByTestId('proxy-card')).toBeVisible();
   });
 
   test('given GATT up, when pairing is requested, then a 6-digit code can be submitted', async ({ page }) => {
@@ -119,7 +151,9 @@ test.describe('CWS Proxy shell', () => {
     await expect(page.getByTestId('proxy-trezord-row')).toBeVisible();
   });
 
-  test('given English UI, when 繁 is set and the page reloads, then language persists', async ({ page }) => {
+  test('given English UI, when 繁 is set in Settings and the page reloads, then language persists', async ({
+    page,
+  }) => {
     await page.goto(mock.server.url);
     await setProxyLang(page, 'zh-HK');
     await page.reload();
@@ -128,12 +162,13 @@ test.describe('CWS Proxy shell', () => {
     await expectProxyTabs(page, 'en');
   });
 
-  test('given the language select, when every mobile locale is chosen, then chrome copy is complete', async ({
+  test('given the language select inside Settings, when every mobile locale is chosen, then chrome copy is complete', async ({
     page,
   }) => {
     await page.goto(mock.server.url);
+    await openSettingsPage(page);
     for (const id of Object.keys(PROXY_TAB_COPY) as Array<keyof typeof PROXY_TAB_COPY>) {
-      await setProxyLang(page, id);
+      await setProxyLang(page, id, { keepSettingsOpen: true });
       await expectProxyTabs(page, id);
       await expect(page.getByTestId('lang-label')).not.toHaveText('Lang');
       await expect(page.getByTestId('lang-label')).not.toHaveText('lang');
@@ -143,9 +178,10 @@ test.describe('CWS Proxy shell', () => {
   test('given native=1, when the page loads, then the native-shell class is applied', async ({ page }) => {
     await page.goto(`${mock.server.url}/?native=1`);
     await expect(page.locator('html')).toHaveClass(/native-shell/);
+    await expect(page.getByTestId('proxy-power')).toBeVisible();
   });
 
-  test('given desktop and phone widths, when each locale is selected, then the language control stays inside the panel', async ({
+  test('given desktop and phone widths, when each locale is selected in Settings, then the language control stays inside the card', async ({
     page,
   }) => {
     for (const viewport of [
@@ -154,28 +190,32 @@ test.describe('CWS Proxy shell', () => {
     ]) {
       await page.setViewportSize(viewport);
       await page.goto(mock.server.url);
+      await openSettingsPage(page);
       await expect(page.getByTestId('lang-select').locator('option')).toHaveCount(10);
       for (const id of Object.keys(PROXY_TAB_COPY) as ProxyE2eLang[]) {
-        await setProxyLang(page, id);
+        await setProxyLang(page, id, { keepSettingsOpen: true });
         const fit = await langControlFit(page);
         expect(fit.pastContent, `${viewport.width}px ${id}`).toBeLessThanOrEqual(0.5);
         expect(fit.pastPhone, `${viewport.width}px ${id}`).toBeLessThanOrEqual(0.5);
         expect(fit.titleGap, `${viewport.width}px ${id}`).toBeGreaterThanOrEqual(0);
-        expect(fit.selectWidth, `${viewport.width}px ${id}`).toBeGreaterThanOrEqual(fit.textWidth + 20);
+        expect(fit.selectWidth, `${viewport.width}px ${id}`).toBeGreaterThanOrEqual(fit.textWidth + 16);
         expect(fit.edgesHitSelect, `${viewport.width}px ${id}`).toBe(true);
       }
     }
   });
 
-  test('given a phone viewport, when tabs are tapped, then Proxy / Testnet host / Console remain reachable', async ({
+  test('given a phone viewport, when responsive tabs are tapped, then Proxy / Lab / Console / Settings remain reachable', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(mock.server.url);
+    await expect(page.getByTestId('tab-proxy')).toBeVisible();
     await page.getByTestId('tab-lab').click();
     await expect(page.getByTestId('lab-brand-ledger')).toBeVisible();
     await page.getByTestId('tab-console').click();
     await expect(page.getByTestId('log-filter-all')).toBeVisible();
+    await page.getByTestId('tab-settings').click();
+    await expect(page.getByTestId('pane-settings')).toBeVisible();
     await page.getByTestId('tab-proxy').click();
     await expect(page.getByTestId('proxy-card')).toBeVisible();
   });

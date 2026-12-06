@@ -498,7 +498,8 @@ export async function runProxy(
           serviceUUID: model.serviceUUID,
           vendorId: model.usb.vendorId,
           productId: model.usb.productId,
-          mtu: 20,
+          mtu: model.brand === 'onekey' ? ONEKEY_MTU : LEDGER_MTU,
+          openAppName: model.brand === 'ledger' ? 'BOLOS' : null,
           locked: Boolean(chosen),
           targetId: chosen?.id ?? hit.id,
           targetName: chosen?.name || hit.name || hit.id,
@@ -648,6 +649,7 @@ async function session(
     dropLab();
     lab = createLabHandle({
       brand: model.brand,
+      protocol: model.protocol,
       ble: port,
       router,
       exclusive: holder.exclusive,

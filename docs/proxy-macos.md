@@ -88,17 +88,19 @@ System Settings → Privacy & Security → Bluetooth must allow that copy of CWS
 
 ## How it runs
 
-The window is a WebKit view of the proxy page. `ProxySession.swift` fixes `uiPort` at **8788**. `NodeProcess.swift` starts the bundled proxy with `--ui-port 8788` and `CWS_NO_OPEN=1`. `ContentView.swift` loads `http://127.0.0.1:8788/?native=1`.
+The window is a full-bleed WebKit view of the **Precision Bench Unified Studio** (`http://127.0.0.1:8788/?native=1`), with a localized single-row top instrument bar (`Start`/`Stop`, live session timer, radio badge, and **`Workbench ⇄ ⚙ Settings`** toggle) and a macOS system **`MenuBarExtra`** icon for quick background control. On desktop (`>= 1024px`), all three columns (simulated hardware mirror & Bluetooth picker, Testnet host & custom raw APDU sender, and real-time decoded protocol console) sit side by side without redundant tabs, while low-frequency preferences, Environment Doctor checks, Browser WebHID self-tests, and technical UUID/VID/PID specs live in the dedicated **`⚙ Settings`** page.
 
-A browser on the same machine can open `http://127.0.0.1:8788`.
+`NodeProcess.swift` prefers port **8788** with `CWS_NO_OPEN=1`; if another non-CWS process already occupies `8788`, it leaves that process untouched and selects the next free localhost port (`8789..8799`). Local IPC between Swift (`HidServer` / `BleServer`) and Node uses per-PID `0600` Unix domain sockets (`/tmp/cws-<uid>-<pid>-*.sock`) authenticated by a per-launch `CWS_IPC_TOKEN`.
 
-The `--ui-port` flag belongs to `cws-proxy` and `yarn proxy`, the Linux and Windows daemon. Changing it does not retarget this macOS app.
+A browser on the same machine can open `http://127.0.0.1:8788` (for example in Chrome or Edge to run the built-in **Browser WebHID Self-Test**).
+
+The `--ui-port` flag belongs to `cws-proxy` and `yarn proxy`, the Linux and Windows daemon.
 
 ## First session
 
-Press Start. The page lists nearby CWS phones: advertised name, Bluetooth id, and RSSI when the operating system reports it. Choose one phone. The proxy locks to that id until you press Unlock / Change device.
+Press Start in the top HUD (or enable **Auto-start scan on launch** in `⚙ Settings`). The page lists nearby CWS phones with visual RSSI signal bars, advertised name, model badge, and Bluetooth id. Choose one phone to lock onto it, and optionally save an alias bookmark for 1-click switching.
 
-The lock file is `~/Library/Application Support/CWS Proxy/ble-lock.json`. It stores the Bluetooth id and the advertised name, not a seed. If the phone changes its address, or macOS issues a new peripheral id, pick the phone again.
+The lock file is `~/Library/Application Support/CWS Proxy/ble-lock.json` and persistent preferences/bookmarks live in `~/Library/Application Support/CWS Proxy/proxy-settings.json` (`0600`). Neither file stores a seed. If the phone changes its address, or macOS issues a new peripheral id, pick the phone again.
 
 With no lock file, `cws-proxy --no-ui` still connects to the highest-ranked advertiser. The macOS app uses the page, not `--no-ui`.
 
@@ -212,17 +214,19 @@ open "/Applications/CWS Proxy.app"
 
 ### 如何運行
 
-視窗是代理程式頁面的 WebKit 檢視。`ProxySession.swift` 把 `uiPort` 固定為 **8788**。`NodeProcess.swift` 以 `--ui-port 8788` 及 `CWS_NO_OPEN=1` 啟動內置代理程式。`ContentView.swift` 載入 `http://127.0.0.1:8788/?native=1`。
+視窗為滿版 **Precision Bench 統一工作台** WebKit 檢視（預設載入 `http://127.0.0.1:8788/?native=1`），頂部單行狀態列整合本地化「開始／停止」、連線計時、無線電狀態及 **「工作台 ⇄ ⚙ 設定」** 切換，並於 macOS 頂部選單列提供 **`MenuBarExtra`** 常駐控制圖示。在桌面寬度（`>= 1024px`）下，模擬硬體螢幕與藍牙選擇器、測試網主機與自訂原始 APDU 發送器、以及即時語意解碼協議監視器三欄並排同屏顯示，免除冗餘分頁列；語言選單、字體與緩衝上限、自動連線、底層 UUID／VID／PID 規格、環境權限健檢（Environment Doctor）與瀏覽器 WebHID 實測則集中收納於獨立 **「⚙ 設定」** 專頁。
 
-同一部電腦上的瀏覽器可以開啟 `http://127.0.0.1:8788`。
+`NodeProcess.swift` 優先綁定 **8788** 埠（附 `CWS_NO_OPEN=1`）；若 `8788` 已被其他非 CWS 程式佔用，不會終止該外部行程，而會自動改綁下一個可用本機埠號（`8789..8799`）。Swift（`HidServer`／`BleServer`）與 Node 之間的本機通訊採用依 PID 隔離且權限為 `0600` 的 Unix Domain Socket（`/tmp/cws-<uid>-<pid>-*.sock`），並以單次啟動隨機權杖 `CWS_IPC_TOKEN` 驗證。
 
-`--ui-port` 屬於 `cws-proxy` 與 `yarn proxy`，亦即 Linux 與 Windows 的守護行程。改這個旗標不會改到這個 macOS 應用程式。
+同一部電腦上的 Chrome 或 Edge 瀏覽器亦可開啟 `http://127.0.0.1:8788`，直接使用設定頁內的「瀏覽器 WebHID 實測」驗證虛擬 USB 裝置識別狀態。
+
+`--ui-port` 旗標屬於 Linux 與 Windows 守護行程 `cws-proxy` 及 `yarn proxy`。
 
 ### 第一次使用
 
-按下 Start。頁面列出附近的 CWS 電話：廣播名稱、藍牙識別碼，以及作業系統有提供時的 RSSI。選擇一部電話。在你按下解除鎖定／變更裝置之前，代理程式會鎖定該識別碼。
+於頂部狀態列按下「開始」（或於「⚙ 設定」開啟「啟動程式時自動開始掃描及重連」）。左欄會列出附近的 CWS 電話，顯示訊號格數（RSSI）、廣播名稱、型號標籤與藍牙識別碼。選擇一部電話即可鎖定連線，並可加入常用電話書籤以便日後一鍵切換。
 
-鎖定檔是 `~/Library/Application Support/CWS Proxy/ble-lock.json`。它只記藍牙識別碼與廣播名稱，不含種子。若電話更換位址，或 macOS 發出新的周邊識別碼，請再選一次。
+鎖定檔位於 `~/Library/Application Support/CWS Proxy/ble-lock.json`，偏好設定與書籤檔位於 `~/Library/Application Support/CWS Proxy/proxy-settings.json`（權限均為 `0600`），兩者均不含種子。若電話更換位址，或 macOS 發出新的周邊識別碼，請重新選取電話。
 
 沒有鎖定檔時，`cws-proxy --no-ui` 仍會連接排名最高的廣播。macOS 應用程式使用頁面，不用 `--no-ui`。
 

@@ -13,22 +13,38 @@
     <div class="stage">
       <div class="phone">
         <header class="hud">
-          <span id="clock" class="clock" data-testid="proxy-clock">IDLE</span>
-          <span class="radio">
-            <span id="pip" class="pip"></span>
-            <span id="radio" data-testid="proxy-radio">IDLE</span>
-          </span>
-          <span id="chip" class="chip hidden" data-testid="proxy-chip"></span>
-          <span id="host" class="host" data-testid="proxy-host">NO PHONE</span>
+          <div class="hud-left">
+            <span class="hud-brand">CWS</span>
+            <span id="clock" class="clock" data-testid="proxy-clock">IDLE</span>
+            <span class="radio">
+              <span id="pip" class="pip"></span>
+              <span id="radio" data-testid="proxy-radio">IDLE</span>
+            </span>
+            <span id="chip" class="chip hidden" data-testid="proxy-chip"></span>
+            <span id="telemetry" class="telemetry hidden" data-testid="proxy-telemetry"></span>
+          </div>
+          <div class="hud-right">
+            <span id="host" class="host" data-testid="proxy-host">NO PHONE</span>
+            <div class="view-switch" role="navigation" aria-label="Primary view">
+              <button type="button" id="nav-workbench" class="view-btn on" data-testid="nav-workbench">Workbench</button>
+              <button type="button" id="nav-settings" class="view-btn" data-testid="nav-settings">⚙ Settings</button>
+            </div>
+            <button type="button" id="power" class="power-btn primary" data-testid="proxy-power">Start</button>
+          </div>
         </header>
-        <nav class="tabs" role="tablist">
+
+        <div id="sse-banner" class="sse-banner hidden" data-testid="sse-banner" role="status"></div>
+
+        <nav class="tabs mobile-only" role="tablist">
           <button type="button" id="tab-proxy" class="tab on" role="tab" aria-selected="true" data-tab="proxy" data-testid="tab-proxy"></button>
           <button type="button" id="tab-lab" class="tab" role="tab" aria-selected="false" data-tab="lab" data-testid="tab-lab"></button>
           <button type="button" id="tab-console" class="tab" role="tab" aria-selected="false" data-tab="console" data-testid="tab-console">
             <span id="tab-console-label"></span>
-            <span id="log-badge" class="badge hidden" data-testid="log-badge">0</span>
+            <span id="mobile-log-badge" class="badge hidden">0</span>
           </button>
+          <button type="button" id="tab-settings" class="tab" role="tab" aria-selected="false" data-tab="settings" data-testid="tab-settings"></button>
         </nav>
+
         <section id="pairing" class="pairing pairing-banner hidden" hidden data-testid="proxy-pairing">
           <label for="code" id="pairing-label"></label>
           <div class="pair-row">
@@ -37,14 +53,146 @@
           </div>
           <p id="pairing-error" class="hid-error hidden"></p>
         </section>
-        <div class="workbench">
+
+        <div id="view-workbench" class="workbench">
+          <!-- Column 1: Simulated Hardware Mirror + Bluetooth Picker -->
           <main id="pane-proxy" class="screen">
-            <div class="top">
-              <div>
-                <p class="kicker" id="kicker">/ PROXY</p>
-                <h1 id="title">CWS</h1>
+            <div class="pane-head">
+              <p class="kicker" id="kicker">/ PROXY</p>
+              <p id="phase" class="status" data-testid="proxy-phase"></p>
+            </div>
+
+            <section id="card" class="card hw-mirror" data-screen-style="oled" data-testid="proxy-card">
+              <div class="hw-bezel">
+                <div class="hw-screen">
+                  <div class="hw-top-row">
+                    <span id="brand" class="brand">—</span>
+                    <span id="protocol" class="protocol"></span>
+                  </div>
+                  <div class="hw-main-row">
+                    <h2 id="model" data-testid="proxy-model">—</h2>
+                    <span id="open-app-pill" class="hw-app-pill hidden" data-testid="proxy-open-app"></span>
+                  </div>
+                  <p id="hw-phone-sub" class="hw-phone-sub">—</p>
+                </div>
               </div>
-              <div class="langs">
+              <div class="hw-meta-strip">
+                <span class="hw-pill">
+                  <span id="label-hid">HID</span>
+                  <strong id="hid" data-testid="proxy-hid">idle</strong>
+                </span>
+                <span class="hw-pill">
+                  <span id="label-mtu-inline">MTU</span>
+                  <strong id="mtu-inline">—</strong>
+                </span>
+                <span id="trezord-row" class="hw-pill hidden" data-testid="proxy-trezord-row">
+                  <span id="label-trezord">trezord</span>
+                  <strong id="trezord">—</strong>
+                </span>
+              </div>
+              <p id="hid-error" class="hid-error hidden" data-testid="proxy-hid-error"></p>
+            </section>
+
+            <section id="devices" class="devices" data-testid="proxy-devices">
+              <div class="devices-head">
+                <h2 id="devices-title">Bluetooth</h2>
+                <span id="devices-lock" class="lock-badge" data-testid="proxy-lock"></span>
+              </div>
+              <p id="devices-hint" class="devices-hint" data-testid="proxy-devices-hint"></p>
+              <p id="devices-target" class="devices-target" data-testid="proxy-target"></p>
+              <div class="devices-actions">
+                <button type="button" id="ble-rescan" class="ghost compact-btn" data-testid="ble-rescan"></button>
+                <button type="button" id="ble-unlock" class="ghost compact-btn" data-testid="ble-unlock"></button>
+                <button type="button" id="ble-bookmark-save" class="ghost compact-btn hidden" data-testid="ble-bookmark-save"></button>
+              </div>
+              <div id="bookmark-bar" class="bookmark-bar hidden" data-testid="ble-bookmarks"></div>
+              <ul id="device-list" class="device-list" data-testid="ble-device-list"></ul>
+            </section>
+          </main>
+
+          <!-- Column 2: Testnet Host + Custom Raw APDU -->
+          <main id="pane-lab" class="screen hidden">
+            <div class="pane-head">
+              <p class="kicker" id="lab-kicker">/ TESTNET HOST</p>
+              <button type="button" id="lab-replay" class="chip-btn hidden" data-testid="lab-replay"></button>
+            </div>
+            <div id="lab-brands" class="lab-brands"></div>
+            <p id="lab-status" class="status" data-testid="lab-status"></p>
+            <div id="lab-sections" class="lab-sections"></div>
+            <div class="lab-subhead">
+              <h2 id="lab-section-title" class="lab-heading"></h2>
+              <div id="lab-net" class="lab-net hidden">
+                <a id="lab-faucet" data-testid="lab-faucet" href="https://testnet.help/en/nearfaucet/testnet" target="_blank" rel="noreferrer"></a>
+              </div>
+            </div>
+            <div id="lab-grid" class="lab-grid"></div>
+
+            <section id="raw-apdu-box" class="raw-apdu-box" data-testid="raw-apdu-box">
+              <div class="raw-apdu-head">
+                <span id="raw-apdu-title" class="raw-apdu-title">Custom Raw APDU</span>
+                <div class="raw-apdu-presets">
+                  <button type="button" class="preset-chip" data-apdu="E0 01 00 00 00">GET_VERSION</button>
+                  <button type="button" class="preset-chip" data-apdu="B0 01 00 00 00">GET_APP</button>
+                  <button type="button" class="preset-chip" data-apdu="E0 D8 00 00 08 45 74 68 65 72 65 75 6D">OPEN ETH</button>
+                </div>
+              </div>
+              <div class="raw-apdu-row">
+                <input id="raw-apdu-input" type="text" spellcheck="false" autocomplete="off" data-testid="raw-apdu-input" />
+                <button type="button" id="raw-apdu-send" class="compact-btn primary" data-testid="raw-apdu-send"></button>
+              </div>
+            </section>
+
+            <div id="lab-result-wrap" class="lab-result-wrap hidden">
+              <div class="lab-result-head">
+                <span id="lab-result-meta" class="lab-result-meta">OUTPUT</span>
+                <button type="button" id="lab-result-copy" class="log-action">COPY</button>
+              </div>
+              <pre id="lab-result" class="lab-result hidden" data-testid="lab-result"></pre>
+            </div>
+          </main>
+
+          <!-- Column 3: Real-Time Decoded Protocol Monitor -->
+          <section id="pane-console" class="console-root hidden">
+            <div class="instrument">
+              <div class="console-bar-top">
+                <div class="log-chips">
+                  <button type="button" class="log-chip on" data-filter="all" id="filter-all" data-testid="log-filter-all"></button>
+                  <button type="button" class="log-chip" data-filter="ble" id="filter-ble" data-testid="log-filter-ble">BLE</button>
+                  <button type="button" class="log-chip" data-filter="hid" id="filter-hid" data-testid="log-filter-hid">HID</button>
+                  <button type="button" class="log-chip" data-filter="gatt" id="filter-gatt" data-testid="log-filter-gatt">GATT</button>
+                  <button type="button" class="log-chip" data-filter="error" id="filter-error" data-testid="log-filter-error">ERR</button>
+                  <button type="button" class="log-chip on" id="log-decode" data-testid="log-decode">DECODE</button>
+                </div>
+                <div class="console-quick-actions">
+                  <span id="log-badge" class="badge hidden" data-testid="log-badge">0</span>
+                  <button type="button" class="log-action" id="log-export" data-testid="log-export"></button>
+                  <button type="button" class="log-action danger" id="log-clear" data-testid="log-clear"></button>
+                </div>
+              </div>
+              <div class="search-row">
+                <input id="log-search" type="search" spellcheck="false" autocomplete="off" data-testid="log-search" />
+                <span id="log-count" data-testid="log-count">0</span>
+                <button type="button" class="log-chip nav-hit" id="log-prev" data-testid="log-prev" aria-label="Previous match">‹</button>
+                <button type="button" class="log-chip nav-hit" id="log-next" data-testid="log-next" aria-label="Next match">›</button>
+                <button type="button" class="log-chip" id="log-case" data-testid="log-case">Aa</button>
+                <button type="button" class="log-chip" id="log-regex" data-testid="log-regex">.*</button>
+              </div>
+            </div>
+            <ol id="logs" class="logs" data-testid="proxy-logs"></ol>
+          </section>
+        </div>
+
+        <!-- Dedicated Settings & Diagnostics Page -->
+        <section id="pane-settings" class="settings-view hidden" data-testid="pane-settings">
+          <div class="settings-grid">
+            <!-- 1. Interface & Console Display -->
+            <article class="settings-card">
+              <div class="settings-card-head">
+                <h2 id="settings-display-title">Interface &amp; Console Display</h2>
+                <p id="settings-display-desc" class="settings-desc"></p>
+              </div>
+
+              <div class="settings-row settings-row-lang">
                 <label class="lang-label" id="lang-label" for="lang-select" data-testid="lang-label">Language</label>
                 <select id="lang-select" class="lang-select" data-testid="lang-select" aria-label="Language">
                   <option value="en">EN · English</option>
@@ -59,29 +207,105 @@
                   <option value="de">DE · Deutsch</option>
                 </select>
               </div>
-            </div>
-            <p class="subtitle" id="subtitle"></p>
-            <p id="phase" class="status" data-testid="proxy-phase"></p>
-            <section id="devices" class="devices" data-testid="proxy-devices">
-              <div class="devices-head">
-                <h2 id="devices-title">Bluetooth</h2>
-                <span id="devices-lock" class="lock-badge" data-testid="proxy-lock"></span>
+
+              <div class="settings-row">
+                <span id="settings-font-label">Console font size</span>
+                <div class="stepper">
+                  <button type="button" class="log-chip" id="log-font-down" data-testid="log-font-down">A-</button>
+                  <span id="settings-font-value" class="mono-val">12px</span>
+                  <button type="button" class="log-chip" id="log-font-up" data-testid="log-font-up">A+</button>
+                </div>
               </div>
-              <p id="devices-hint" class="devices-hint" data-testid="proxy-devices-hint"></p>
-              <p id="devices-target" class="devices-target" data-testid="proxy-target"></p>
-              <div class="devices-actions">
-                <button type="button" id="ble-rescan" class="ghost" data-testid="ble-rescan"></button>
-                <button type="button" id="ble-unlock" class="ghost" data-testid="ble-unlock"></button>
+
+              <div class="settings-row">
+                <span id="settings-wrap-label">Wrap long log lines</span>
+                <button type="button" class="log-chip on" id="log-wrap" data-testid="log-wrap"></button>
               </div>
-              <ul id="device-list" class="device-list" data-testid="ble-device-list"></ul>
-            </section>
-            <section id="card" class="card" data-testid="proxy-card">
-              <div class="card-head">
-                <span id="brand" class="brand">—</span>
-                <span id="protocol" class="protocol"></span>
+
+              <div class="settings-row">
+                <span id="settings-follow-label">Auto-follow latest packets</span>
+                <button type="button" class="log-chip on" id="log-follow" data-testid="log-follow"></button>
               </div>
-              <h2 id="model" data-testid="proxy-model">—</h2>
-              <dl>
+
+              <div class="settings-row">
+                <span id="settings-decode-label">Decode APDU / OneKey / THP frames</span>
+                <input type="checkbox" id="settings-decode-toggle" class="toggle-input" checked data-testid="settings-decode" />
+              </div>
+
+              <div class="settings-row">
+                <label for="settings-log-cap" id="settings-log-cap-label">Console buffer limit</label>
+                <select id="settings-log-cap" class="settings-select" data-testid="settings-log-cap">
+                  <option value="200">200</option>
+                  <option value="500">500</option>
+                  <option value="1000">1000</option>
+                  <option value="2000">2000</option>
+                </select>
+              </div>
+
+              <div class="settings-inline-tools">
+                <button type="button" class="log-action" id="log-copy-line" data-testid="log-copy-line"></button>
+                <button type="button" class="log-action" id="log-copy-match" data-testid="log-copy-match"></button>
+                <button type="button" class="log-action" id="log-copy-all" data-testid="log-copy-all"></button>
+                <button type="button" class="log-action" id="log-latest" data-testid="log-latest"></button>
+              </div>
+            </article>
+
+            <!-- 2. Bluetooth & Automation -->
+            <article class="settings-card">
+              <div class="settings-card-head">
+                <h2 id="settings-ble-title">Bluetooth &amp; Automation</h2>
+                <p id="settings-ble-desc" class="settings-desc"></p>
+              </div>
+
+              <div class="settings-row">
+                <label for="settings-auto-start" id="settings-auto-start-label">Auto-start scan on launch</label>
+                <input type="checkbox" id="settings-auto-start" class="toggle-input" data-testid="settings-auto-start" />
+              </div>
+
+              <div class="settings-row">
+                <label for="settings-scan-ms" id="settings-scan-ms-label">BLE scan window</label>
+                <select id="settings-scan-ms" class="settings-select" data-testid="settings-scan-ms">
+                  <option value="2000">2.0 s</option>
+                  <option value="4000">4.0 s</option>
+                  <option value="8000">8.0 s</option>
+                </select>
+              </div>
+
+              <div class="settings-row">
+                <label for="settings-menubar" id="settings-menubar-label">Keep running in macOS menu bar</label>
+                <input type="checkbox" id="settings-menubar" class="toggle-input" checked data-testid="settings-menubar" />
+              </div>
+
+              <div class="settings-subblock">
+                <div class="settings-subhead">
+                  <h3 id="bookmarks-title">Saved phones</h3>
+                  <button type="button" id="settings-clear-lock" class="log-action danger" data-testid="settings-clear-lock"></button>
+                </div>
+                <ul id="settings-bookmarks-list" class="bookmarks-manage-list" data-testid="settings-bookmarks-list"></ul>
+              </div>
+            </article>
+
+            <!-- 3. Transports & Hardware Specs -->
+            <article class="settings-card">
+              <div class="settings-card-head">
+                <h2 id="settings-transport-title">Transports &amp; Hardware Specs</h2>
+                <p id="settings-transport-desc" class="settings-desc"></p>
+              </div>
+
+              <div class="settings-row">
+                <label for="settings-hid-enabled" id="settings-hid-enabled-label">Enable Virtual USB HID</label>
+                <input type="checkbox" id="settings-hid-enabled" class="toggle-input" checked data-testid="settings-hid-enabled" />
+              </div>
+
+              <div class="settings-row">
+                <label for="settings-trezord-port" id="settings-trezord-port-label">Trezor bridge port</label>
+                <div class="port-group">
+                  <input type="number" id="settings-trezord-port" class="port-input" min="1024" max="65535" value="21325" data-testid="settings-trezord-port" />
+                  <button type="button" id="settings-apply-port" class="log-chip" data-testid="settings-apply-port">Save</button>
+                </div>
+              </div>
+
+              <dl class="tech-specs">
                 <div>
                   <dt id="label-phone">GAP name</dt>
                   <dd id="phone">—</dd>
@@ -98,69 +322,32 @@
                   <dt id="label-mtu">MTU</dt>
                   <dd id="mtu">—</dd>
                 </div>
-                <div>
-                  <dt id="label-hid">HID</dt>
-                  <dd id="hid" data-testid="proxy-hid">idle</dd>
-                </div>
-                <div id="trezord-row" class="hidden" data-testid="proxy-trezord-row">
-                  <dt id="label-trezord">trezord</dt>
-                  <dd id="trezord">—</dd>
-                </div>
               </dl>
-              <p id="hid-error" class="hid-error hidden" data-testid="proxy-hid-error"></p>
-            </section>
-          </main>
-          <main id="pane-lab" class="screen hidden">
-            <p class="kicker" id="lab-kicker">/ TESTNET</p>
-            <div id="lab-brands" class="lab-brands"></div>
-            <p id="lab-status" class="status" data-testid="lab-status"></p>
-            <div id="lab-sections" class="lab-sections"></div>
-            <h2 id="lab-section-title" class="lab-heading"></h2>
-            <div id="lab-net" class="lab-net hidden">
-              <a id="lab-faucet" data-testid="lab-faucet" href="https://testnet.help/en/nearfaucet/testnet" target="_blank" rel="noreferrer"></a>
-            </div>
-            <div id="lab-grid" class="lab-grid"></div>
-            <div id="lab-result-wrap" class="lab-result-wrap hidden">
-              <div class="lab-result-head">
-                <span id="lab-result-meta" class="lab-result-meta">OUTPUT</span>
-                <button type="button" id="lab-result-copy" class="log-action">COPY</button>
+            </article>
+
+            <!-- 4. Environment Doctor & Browser WebHID Self-Test -->
+            <article class="settings-card">
+              <div class="settings-card-head">
+                <h2 id="settings-doctor-title">Environment Doctor &amp; Self-Test</h2>
+                <p id="settings-doctor-desc" class="settings-desc"></p>
               </div>
-              <pre id="lab-result" class="lab-result hidden" data-testid="lab-result"></pre>
-            </div>
-          </main>
-          <section id="pane-console" class="console-root hidden">
-            <div class="instrument">
-              <div class="log-chips">
-                <button type="button" class="log-chip on" data-filter="all" id="filter-all" data-testid="log-filter-all"></button>
-                <button type="button" class="log-chip" data-filter="ble" id="filter-ble" data-testid="log-filter-ble">BLE</button>
-                <button type="button" class="log-chip" data-filter="hid" id="filter-hid" data-testid="log-filter-hid">HID</button>
-                <button type="button" class="log-chip" data-filter="gatt" id="filter-gatt" data-testid="log-filter-gatt">GATT</button>
-                <button type="button" class="log-chip" data-filter="error" id="filter-error" data-testid="log-filter-error">ERR</button>
-                <button type="button" class="log-chip on" id="log-wrap" data-testid="log-wrap"></button>
-                <button type="button" class="log-chip on" id="log-follow" data-testid="log-follow"></button>
+
+              <ul id="doctor-list" class="doctor-list" data-testid="doctor-list"></ul>
+
+              <div class="webhid-box">
+                <button type="button" id="webhid-test-btn" class="compact-btn ghost" data-testid="webhid-test-btn"></button>
+                <p id="webhid-test-status" class="webhid-status hidden" data-testid="webhid-test-status"></p>
               </div>
-              <div class="search-row">
-                <input id="log-search" type="search" spellcheck="false" autocomplete="off" data-testid="log-search" />
-                <span id="log-count" data-testid="log-count">0/0</span>
-                <button type="button" class="log-chip" id="log-case" data-testid="log-case">Aa</button>
-                <button type="button" class="log-chip" id="log-regex" data-testid="log-regex">.*</button>
+
+              <div class="settings-card-actions">
+                <button type="button" id="doctor-refresh" class="compact-btn ghost" data-testid="doctor-refresh"></button>
+                <button type="button" id="doctor-export" class="compact-btn ghost" data-testid="doctor-export"></button>
+                <button type="button" id="settings-reset" class="compact-btn danger-outline" data-testid="settings-reset"></button>
               </div>
-              <div class="log-actions">
-                <button type="button" class="log-action" id="log-prev" data-testid="log-prev"></button>
-                <button type="button" class="log-action" id="log-next" data-testid="log-next"></button>
-                <button type="button" class="log-action" id="log-copy-line" data-testid="log-copy-line"></button>
-                <button type="button" class="log-action" id="log-copy-match" data-testid="log-copy-match"></button>
-                <button type="button" class="log-action" id="log-copy-all" data-testid="log-copy-all"></button>
-                <button type="button" class="log-action" id="log-font-up" data-testid="log-font-up">A+</button>
-                <button type="button" class="log-action" id="log-font-down" data-testid="log-font-down">A-</button>
-                <button type="button" class="log-action" id="log-export" data-testid="log-export"></button>
-                <button type="button" class="log-action danger" id="log-clear" data-testid="log-clear"></button>
-                <button type="button" class="log-action" id="log-latest" data-testid="log-latest"></button>
-              </div>
-            </div>
-            <ol id="logs" class="logs" data-testid="proxy-logs"></ol>
-          </section>
-        </div>
+            </article>
+          </div>
+        </section>
+
         <div id="lab-modal" class="modal hidden" hidden data-testid="lab-modal">
           <div class="modal-card">
             <h2 id="lab-modal-title"></h2>
@@ -182,10 +369,8 @@
             </div>
           </div>
         </div>
+
         <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-        <footer class="dock">
-          <button type="button" id="power" class="primary" data-testid="proxy-power"></button>
-        </footer>
       </div>
     </div>
     <script src="/i18n.js"></script>

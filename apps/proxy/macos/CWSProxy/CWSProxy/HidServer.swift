@@ -3,6 +3,7 @@ import Foundation
 
 final class HidServer {
   let socketPath: String
+  let expectedToken: String
   private let lock = NSLock()
   private let sendLock = NSLock()
   private var listenFd: Int32 = -1
@@ -11,10 +12,10 @@ final class HidServer {
   private var hid: HidDevice?
   private var hidVid = -1
   private var hidPid = -1
-  private var incoming = Data()
 
-  init(socketPath: String) {
+  init(socketPath: String, expectedToken: String) {
     self.socketPath = socketPath
+    self.expectedToken = expectedToken
   }
 
   func start() throws {
@@ -51,8 +52,10 @@ final class HidServer {
       Darwin.close(fd)
       throw HidError.listenFailed("bind: \(String(cString: strerror(errno)))")
     }
+    _ = Darwin.chmod(socketPath, mode_t(S_IRUSR | S_IWUSR))
     if Darwin.listen(fd, 8) != 0 {
       Darwin.close(fd)
+      unlink(socketPath)
       throw HidError.listenFailed("listen: \(String(cString: strerror(errno)))")
     }
     lock.lock()
@@ -107,46 +110,77 @@ final class HidServer {
         Darwin.close(fd)
         continue
       }
-      let previous = clientFd
-      clientFd = fd
-      incoming.removeAll(keepingCapacity: true)
       lock.unlock()
-      if previous >= 0 && previous != fd {
-        Darwin.shutdown(previous, SHUT_RDWR)
-        Darwin.close(previous)
-      }
       Thread.detachNewThread { [weak self] in
         self?.readLoop(fd)
       }
     }
   }
 
+  private func authorizeAndPromote(_ fd: Int32, token: String?) -> Bool {
+    guard expectedToken.isEmpty || token == expectedToken else {
+      return false
+    }
+    lock.lock()
+    if !running {
+      lock.unlock()
+      return false
+    }
+    let previous = clientFd
+    clientFd = fd
+    lock.unlock()
+    if previous >= 0 && previous != fd {
+      Darwin.shutdown(previous, SHUT_RDWR)
+      Darwin.close(previous)
+    }
+    return true
+  }
+
   private func readLoop(_ fd: Int32) {
+    var localIncoming = Data()
+    var authenticated = false
     while true {
       lock.lock()
-      let alive = running && clientFd == fd
+      let alive = running && (!authenticated || clientFd == fd)
       lock.unlock()
       if !alive {
+        Darwin.close(fd)
         return
       }
       var chunk = [UInt8](repeating: 0, count: 4096)
       let n = Darwin.recv(fd, &chunk, chunk.count, 0)
       if n <= 0 {
-        dropClient(fd)
+        if authenticated {
+          dropClient(fd)
+        } else {
+          Darwin.close(fd)
+        }
         return
       }
-      lock.lock()
-      incoming.append(contentsOf: chunk.prefix(n))
+      localIncoming.append(contentsOf: chunk.prefix(n))
       do {
-        let frames = try HidCodec.take(from: &incoming)
-        lock.unlock()
+        let frames = try HidCodec.take(from: &localIncoming)
         for frame in frames {
+          if !authenticated {
+            guard authorizeAndPromote(fd, token: frame.token) else {
+              Darwin.shutdown(fd, SHUT_RDWR)
+              Darwin.close(fd)
+              return
+            }
+            authenticated = true
+          } else if !expectedToken.isEmpty && frame.token != expectedToken {
+            dropClient(fd)
+            return
+          }
           handle(frame)
         }
       } catch {
-        lock.unlock()
-        send(.init(op: .error, message: error.localizedDescription))
-        dropClient(fd)
+        if authenticated {
+          send(.init(op: .error, message: error.localizedDescription))
+          dropClient(fd)
+        } else {
+          Darwin.close(fd)
+        }
         return
       }
     }
@@ -250,7 +284,6 @@ final class HidServer {
       return
     }
     clientFd = -1
-    incoming.removeAll(keepingCapacity: false)
     hid?.onHostReport = nil
     lock.unlock()
     if expected >= 0 {

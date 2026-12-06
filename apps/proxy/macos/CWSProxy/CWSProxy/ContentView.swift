@@ -6,25 +6,29 @@ struct ContentView: View {
   @ObservedObject var session: ProxySession
 
   var body: some View {
-    VStack(spacing: 0) {
-      ZStack {
-        Color(red: 7 / 255, green: 8 / 255, blue: 10 / 255).ignoresSafeArea()
-        if let message = session.errorMessage {
+    ZStack {
+      Color(red: 7 / 255, green: 8 / 255, blue: 10 / 255).ignoresSafeArea()
+      if let message = session.errorMessage {
+        VStack(spacing: 12) {
           Text(message)
             .font(.system(.body, design: .monospaced))
-            .foregroundStyle(Color(red: 1, green: 92 / 255, blue: 122 / 255))
-            .padding(24)
-        } else if session.ready, let url = session.uiURL {
-          WebView(url: nativeURL(url))
-        } else {
-          Text("Starting…")
-            .font(.system(.body, design: .monospaced))
-            .foregroundStyle(Color(red: 124 / 255, green: 132 / 255, blue: 145 / 255))
+            .foregroundStyle(Color(red: 244 / 255, green: 63 / 255, blue: 94 / 255))
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 24)
+          Button("Retry / 重試") {
+            session.restart()
+          }
+          .buttonStyle(.borderedProminent)
         }
+      } else if session.ready, let url = session.uiURL {
+        WebView(url: nativeURL(url))
+      } else {
+        ProgressView("Starting CWS Proxy…")
+          .font(.system(.caption, design: .monospaced))
+          .foregroundStyle(Color(red: 139 / 255, green: 155 / 255, blue: 176 / 255))
       }
-      NativeDock(session: session)
     }
-    .frame(minWidth: 420, minHeight: 740)
+    .frame(minWidth: 520, minHeight: 680)
   }
 }
 
@@ -36,39 +40,6 @@ private func nativeURL(_ url: URL) -> URL {
   }
   parts.queryItems = items
   return parts.url ?? url
-}
-
-struct NativeDock: View {
-  @ObservedObject var session: ProxySession
-
-  var body: some View {
-    HStack(spacing: 8) {
-      dockButton(
-        session.running ? "Stop" : "Start",
-        color: session.running
-          ? Color(red: 1, green: 92 / 255, blue: 122 / 255)
-          : Color(red: 1, green: 90 / 255, blue: 31 / 255),
-        action: { session.requestToggle() }
-      )
-    }
-    .padding(.horizontal, 12)
-    .padding(.top, 10)
-    .padding(.bottom, 12)
-    .background(Color(red: 14 / 255, green: 16 / 255, blue: 20 / 255))
-  }
-
-  private func dockButton(_ title: String, color: Color, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      Text(title)
-        .font(.system(size: 14, weight: .semibold))
-        .foregroundStyle(Color(red: 10 / 255, green: 12 / 255, blue: 16 / 255))
-        .frame(maxWidth: .infinity, minHeight: 48)
-        .contentShape(Rectangle())
-        .background(color)
-        .clipShape(RoundedRectangle(cornerRadius: 2))
-    }
-    .buttonStyle(.plain)
-  }
 }
 
 struct WebView: NSViewRepresentable {

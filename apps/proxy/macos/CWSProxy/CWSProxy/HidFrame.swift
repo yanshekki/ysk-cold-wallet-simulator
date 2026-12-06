@@ -17,6 +17,7 @@ struct HidFrame: Codable {
   var descriptor: String?
   var report: String?
   var message: String?
+  var token: String?
 }
 
 enum HidCodec {

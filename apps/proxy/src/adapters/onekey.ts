@@ -3,6 +3,15 @@ import type { AdapterHandle, BlePort, ExclusiveLock, HidPort } from '../ports';
 import { createExclusive, serializeWrites } from '../ports';
 import type { LogFn } from '../log';
 
+function preview(bytes: Uint8Array): string {
+  const take = Math.min(bytes.length, 16);
+  let hex = '';
+  for (let i = 0; i < take; i += 1) {
+    hex += bytes[i].toString(16).padStart(2, '0');
+  }
+  return `${bytes.length}b ${hex}`;
+}
+
 export function attachOneKey(
   hid: HidPort,
   ble: BlePort,
@@ -35,6 +44,7 @@ export function attachOneKey(
           return;
         }
         for (const packet of packets) {
+          log(`ble => ${preview(packet)}`);
           await ble.write(packet);
         }
       }),
@@ -45,6 +55,7 @@ export function attachOneKey(
       return;
     }
     bleCount += 1;
+    log(`ble <= ${preview(packet)}`);
     let reports: Uint8Array[] | null;
     try {
       reports = bridge.pushBle(packet);

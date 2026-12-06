@@ -13,6 +13,7 @@ export type HidFrame = {
   descriptor?: string;
   report?: string;
   message?: string;
+  token?: string;
 };
 
 export function encodeHidFrame(frame: HidFrame): Buffer {
@@ -144,7 +145,8 @@ function connectHidSocket(
         return false;
       }
       try {
-        socket.write(encodeHidFrame(frame));
+        const token = process.env.CWS_IPC_TOKEN?.trim();
+        socket.write(encodeHidFrame(token ? { ...frame, token } : frame));
         return true;
       } catch (error) {
         socket.destroy();

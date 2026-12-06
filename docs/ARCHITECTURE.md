@@ -236,7 +236,7 @@ QR air-gap does not speak Ledger `GET_VERSION`. The desktop proxy forwards HID t
 1. **Unlock** — OS biometric / device passcode (debug skip in development)
 2. **Device** — Pick a BLE model (`DeviceCard`), optional session passphrase, Start advertising
 3. **Seed Vault** — Generate / import BIP39 or SLIP-39, HD inspect
-4. **Host** — On macOS, virtual HID is the CWS Proxy app (`docs/proxy-macos.md`). On Linux, `uhid` is `yarn proxy` or the Ubuntu package `hk.ysk.cws.proxy`. The **Testnet host** tab speaks Ledger, OneKey, and Trezor catalogs over the phone BLE link. Signing still confirms on the phone.
+4. **Host** — On macOS, virtual HID is the CWS Proxy app (`docs/proxy-macos.md`, with `MenuBarExtra` keep-alive and `0600` token-authenticated Unix sockets). On Linux, `uhid` is `yarn proxy` or the Ubuntu package `hk.ysk.cws.proxy`. The unified **Precision Bench Workbench** places the simulated hardware mirror & Bluetooth bookmark picker, **Testnet host** (Ledger, OneKey V1/V2, Trezor THP, replay, and custom Raw APDU sender), and real-time semantic packet decoder side by side on desktop (`>= 1024px`), with a dedicated **`⚙ Settings`** page (`proxy-settings.json`) for display/automation preferences, Environment Doctor checks, and Browser WebHID self-tests. Signing still confirms on the phone.
 5. **Signing Request** — `SigningModal` hold-to-confirm. Decoded EVM fields stay labeled. An exact ERC-20 transfer or approve shows the raw token amount; a PROVIDE_ERC20 ticker is labeled host-provided. Other calldata is not decoded. Long raw hex stays collapsed until it is expanded.
 6. **QR air-gap** — Export account UR / scan sign requests via `@cws/sdk` QR helpers
 7. **Stop** — Stop advertising, `resetLink`, wipe session seed
@@ -265,4 +265,4 @@ The security statement for readers is `docs/security.md`. In short: seeds are no
 ---
 
 **Document version:** 1.2.1 (build 20)  
-**Date:** 2026-12-05
+**Date:** 2026-12-06

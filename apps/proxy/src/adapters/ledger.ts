@@ -18,7 +18,7 @@ import { createExclusive, serializeWrites } from '../ports';
 import type { LogFn } from '../log';
 
 function preview(bytes: Uint8Array): string {
-  const take = Math.min(bytes.length, 12);
+  const take = Math.min(bytes.length, 16);
   let hex = '';
   for (let i = 0; i < take; i += 1) {
     hex += bytes[i].toString(16).padStart(2, '0');

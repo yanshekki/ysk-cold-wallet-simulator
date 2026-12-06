@@ -2,11 +2,13 @@ import readline from 'node:readline';
 import { ALL_MODELS } from '@cws/contracts';
 import { defaultBleLockPath, readBleLock } from './bleLock';
 import { type ProxyIo } from './daemon';
+import { collectDiagnostics } from './diagnostics';
 import { startUiServer } from './http';
 import { createLog } from './log';
 import { createVirtualHid, identifyBle, nativeOk, openBle, scanBle } from './native';
 import { openBrowser } from './open';
 import { createPairingGate } from './pairing';
+import { createSettingsStore, defaultProxySettingsPath } from './proxySettings';
 import { createRuntime } from './runtime';
 import { createStatusBus } from './status';
 
@@ -19,8 +21,8 @@ Usage:
   cws-proxy [--model <id>] [--scan-ms 4000] [--pairing-code 123456] [--trezord-port 21325] [--ui-port 8788] [--no-hid] [--no-ui]
   yarn proxy [same flags]
 
-Opens http://127.0.0.1:8788 and waits for Start. The page lists CWS phones.
-Pick one to lock the connection. --no-ui scans immediately (headless) and
+Opens http://127.0.0.1:8788 and waits for Start (unless auto-start is enabled in Settings).
+Pick a phone to lock the connection. --no-ui scans immediately (headless) and
 auto-connects only when no lock file is saved.
 
 Ubuntu: package hk.ysk.cws.proxy installs this command and the uhid udev rule.
@@ -67,14 +69,21 @@ async function main(): Promise<void> {
   }
   const noUi = argv.includes('--no-ui');
   const ready = nativeOk();
-  if (noUi && !ready) {
+  const macSockets = Boolean(process.env.CWS_HID_SOCKET && process.env.CWS_BLE_SOCKET);
+  if (noUi && !ready && !macSockets) {
     throw new Error(
       'native-proxy is not built. Install Rust, then: yarn workspace @cws/native-proxy build',
     );
   }
+  const settingsStore = createSettingsStore({ file: defaultProxySettingsPath() });
+  const initialSettings = settingsStore.snapshot();
+  const cliScanMs = argValue(argv, '--scan-ms');
+  const cliTrezordPort = argValue(argv, '--trezord-port');
+  const cliNoHid = argv.includes('--no-hid');
+
   const parent = new AbortController();
   const pairing = createPairingGate();
-  const bus = createStatusBus(ready);
+  const bus = createStatusBus(ready || macSockets, initialSettings.logCap);
   const provided = argValue(argv, '--pairing-code') ?? process.env.CWS_PAIRING_CODE;
   const io: ProxyIo = {
     scan: scanBle,
@@ -98,17 +107,23 @@ async function main(): Promise<void> {
   };
   const bleLockFile = defaultBleLockPath();
   const picker = !noUi || readBleLock(bleLockFile) !== null;
+  const effectiveSkipHid = cliNoHid || initialSettings.skipHid;
+  const effectiveScanMs = cliScanMs ? Number(cliScanMs) : initialSettings.scanMs;
+  const effectiveTrezordPort = cliTrezordPort
+    ? Number(cliTrezordPort)
+    : initialSettings.trezordPort;
+
   const runtime = createRuntime(
     io,
     log,
     bus,
     parent.signal,
     {
-      scanMs: Number(argValue(argv, '--scan-ms') ?? 4000),
+      scanMs: effectiveScanMs,
       modelId: argValue(argv, '--model'),
-      trezordPort: Number(argValue(argv, '--trezord-port') ?? 21325),
-      skipHid: argv.includes('--no-hid'),
-      nativeReady: ready || Boolean(process.env.CWS_HID_SOCKET && process.env.CWS_BLE_SOCKET),
+      trezordPort: effectiveTrezordPort,
+      skipHid: effectiveSkipHid,
+      nativeReady: ready || macSockets,
       picker,
       bleLockFile,
     },
@@ -136,14 +151,55 @@ async function main(): Promise<void> {
       stop: () => runtime.stop(),
       labCatalog: (brand) => runtime.labCatalog(brand),
       runLab: (actionId, draft) => runtime.runLab(actionId, draft),
+      runRawApdu: (hex) => runtime.runRawApdu(hex),
       setOpenAppName: (name) => runtime.setOpenAppName(name),
       selectBle: (id) => runtime.selectBle(id),
       unlockBle: () => runtime.unlockBle(),
       rescanBle: () => runtime.rescanBle(),
+      getSettings: () => settingsStore.snapshot(),
+      updateSettings: (patch) => {
+        const next = settingsStore.update(patch);
+        bus.setLogCap(next.logCap);
+        runtime.reconfigure({
+          scanMs: cliScanMs ? Number(cliScanMs) : next.scanMs,
+          skipHid: cliNoHid || next.skipHid,
+          trezordPort: cliTrezordPort ? Number(cliTrezordPort) : next.trezordPort,
+        });
+        return next;
+      },
+      resetSettings: () => {
+        const next = settingsStore.reset();
+        bus.setLogCap(next.logCap);
+        runtime.reconfigure({
+          scanMs: cliScanMs ? Number(cliScanMs) : next.scanMs,
+          skipHid: cliNoHid || next.skipHid,
+          trezordPort: cliTrezordPort ? Number(cliTrezordPort) : next.trezordPort,
+        });
+        return next;
+      },
+      mutateBookmark: (mutation) => {
+        if (mutation.action === 'delete') {
+          return settingsStore.deleteBookmark(mutation.id);
+        }
+        return settingsStore.saveBookmark(mutation);
+      },
+      diagnostics: (boundPort) => {
+        const snapSettings = settingsStore.snapshot();
+        return collectDiagnostics({
+          status: bus.snapshot(),
+          uiPort: boundPort,
+          trezordPort: cliTrezordPort ? Number(cliTrezordPort) : snapSettings.trezordPort,
+          skipHid: cliNoHid || snapSettings.skipHid,
+        });
+      },
     },
     port: uiPort,
   });
+  // Emit a deterministic bound URL line so macOS NodeProcess.swift and scripts can read dynamic ports
   log(`ui ${server.url}`);
+  if (initialSettings.autoStart) {
+    runtime.start();
+  }
   if (process.env.CWS_NO_OPEN !== '1') {
     openBrowser(server.url);
   }

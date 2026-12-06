@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { resetMock, startMockProxy, type MockProxy } from './harness';
-import { expectProxyTabs, setProxyLang } from './langs';
+import { expectProxyTabs, openWorkbenchPane, setProxyLang } from './langs';
 
 let mock: MockProxy;
 
@@ -18,12 +18,12 @@ test.afterAll(async () => {
 
 async function openLab(page: Page): Promise<void> {
   await page.goto(mock.server.url);
-  await page.getByTestId('tab-lab').click();
+  await openWorkbenchPane(page, 'lab');
   await expect(page.getByTestId('lab-brand-ledger')).toBeVisible();
 }
 
 test.describe('CWS Proxy testnet host', () => {
-  test('given idle proxy, when lab tab is opened, then catalogs are browsable and cases stay disabled', async ({
+  test('given idle proxy, when lab pane is visible, then catalogs are browsable and cases stay disabled', async ({
     page,
   }) => {
     await openLab(page);
@@ -43,27 +43,38 @@ test.describe('CWS Proxy testnet host', () => {
     );
   });
 
-  test('given English UI, when 繁 is chosen, then the lab tab is 測試網主機', async ({ page }) => {
+  test('given English UI, when 繁 is chosen, then the lab header and copy switch to 測試網主機', async ({ page }) => {
     await page.goto(mock.server.url);
     await expectProxyTabs(page, 'en');
     await setProxyLang(page, 'zh-HK');
     await expectProxyTabs(page, 'zh-HK');
+    await expect(page.locator('#lab-kicker')).toContainText('測試網主機');
     await setProxyLang(page, 'en');
     await expectProxyTabs(page, 'en');
   });
 
-  test('given a GATT-ready mock, when GET_VERSION is tapped, then the result is shown', async ({ page }) => {
+  test('given a GATT-ready mock, when GET_VERSION, Replay, and Custom Raw APDU run, then results render', async ({
+    page,
+  }) => {
     await page.goto(mock.server.url);
     await page.getByTestId('proxy-power').click();
-    await page.getByTestId('tab-lab').click();
+    await openWorkbenchPane(page, 'lab');
     await expect(page.getByTestId('lab-action-dash-version')).toBeEnabled();
     await page.getByTestId('lab-action-dash-version').click();
     await expect(page.getByTestId('lab-result')).toContainText('0x33010400');
+
+    await expect(page.getByTestId('lab-replay')).toBeVisible();
+    await page.getByTestId('raw-apdu-input').fill('E0 01 00 00 00');
+    await page.getByTestId('raw-apdu-send').click();
+    await expect(page.getByTestId('lab-result')).toContainText('SW 0x9000 (OK)');
+    expect(mock.lastRawApdu).toBe('E0 01 00 00 00');
   });
 
-  test('given two nearby phones, when one is picked, then the proxy locks that id', async ({ page }) => {
+  test('given two nearby phones, when one is picked and bookmarked, then the proxy locks and remembers it', async ({
+    page,
+  }) => {
     await page.goto(mock.server.url);
-    await page.getByTestId('lang-select').selectOption('en');
+    await setProxyLang(page, 'en');
     mock.bus.patch({
       running: true,
       phase: 'scanning',
@@ -106,15 +117,22 @@ test.describe('CWS Proxy testnet host', () => {
     await expect(page.getByTestId('proxy-target')).toContainText('Nano X A');
     await expect(page.getByTestId('proxy-target')).toContainText('AAA-111');
     await expect(page.getByTestId('ble-pick-AAA-111')).toBeDisabled();
+
+    await page.getByTestId('ble-bookmark-save').click();
+    await expect(page.getByTestId('bookmark-chip-AAA-111')).toBeVisible();
+
     await page.getByTestId('ble-unlock').click();
     await expect.poll(() => mock.selectedId).toBeNull();
     await expect(page.getByTestId('proxy-lock')).toHaveText('Unlocked');
+
+    await page.getByTestId('bookmark-chip-AAA-111').click();
+    await expect.poll(() => mock.selectedId).toBe('AAA-111');
   });
 
   test('given a GATT-ready mock, when personal_sign is tapped, then the editor opens', async ({ page }) => {
     await page.goto(mock.server.url);
     await page.getByTestId('proxy-power').click();
-    await page.getByTestId('tab-lab').click();
+    await openWorkbenchPane(page, 'lab');
     await expect(page.getByTestId('lab-action-dash-version')).toBeEnabled();
     await page.getByTestId('lab-section-ethereum').click();
     await page.getByTestId('lab-action-eth-personal').scrollIntoViewIfNeeded();

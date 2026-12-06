@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { labCatalogFor } from '../src/lab';
 import { resetMock, startMockProxy, type MockProxy } from './harness';
-import { expectProxyTabs, setProxyLang } from './langs';
+import { expectProxyTabs, openWorkbenchPane, setProxyLang } from './langs';
 
 let mock: MockProxy;
 
@@ -20,7 +20,7 @@ test.afterAll(async () => {
 async function startLab(page: Page): Promise<void> {
   await page.goto(mock.server.url);
   await page.getByTestId('proxy-power').click();
-  await page.getByTestId('tab-lab').click();
+  await openWorkbenchPane(page, 'lab');
   await expect(page.getByTestId('lab-action-dash-version')).toBeEnabled();
 }
 
@@ -30,7 +30,7 @@ test.describe('CWS Proxy catalog', () => {
   }) => {
     test.setTimeout(120_000);
     await page.goto(mock.server.url);
-    await page.getByTestId('tab-lab').click();
+    await openWorkbenchPane(page, 'lab');
     for (const brand of ['ledger', 'onekey', 'trezor'] as const) {
       await page.getByTestId(`lab-brand-${brand}`).click();
       const catalog = labCatalogFor(brand, false, null);
@@ -99,7 +99,7 @@ test.describe('CWS Proxy catalog', () => {
     await page.goto(mock.server.url);
     await setProxyLang(page, 'zh-HK');
     await expectProxyTabs(page, 'zh-HK');
-    await page.getByTestId('tab-lab').click();
+    await openWorkbenchPane(page, 'lab');
     await expect(page.getByTestId('lab-action-dash-version')).toContainText('讀取版本');
   });
 

@@ -26,6 +26,7 @@ export type BleFrame = {
   timeoutMs?: number;
   message?: string;
   rssi?: number | null;
+  token?: string;
 };
 
 export type BleScanHit = {
@@ -219,7 +220,8 @@ export class BleSocketClient {
     if (this.closed) {
       return;
     }
-    this.socket.write(encodeBleFrame(frame));
+    const token = process.env.CWS_IPC_TOKEN?.trim();
+    this.socket.write(encodeBleFrame(token ? { ...frame, token } : frame));
   }
 
   private onData(chunk: Buffer): void {
