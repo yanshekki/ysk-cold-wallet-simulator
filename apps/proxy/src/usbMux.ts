@@ -136,8 +136,12 @@ function openUsbmuxdRawSocket(env: NodeJS.ProcessEnv = process.env): net.Socket 
   return net.createConnection('/var/run/usbmuxd');
 }
 
-function isMacAppSandboxed(env: NodeJS.ProcessEnv = process.env): boolean {
-  return process.platform === 'darwin' && Boolean(env.CWS_HID_SOCKET && env.CWS_BLE_SOCKET) && !env.CWS_USBMUXD_SOCKET;
+export function isMacAppSandboxed(env: NodeJS.ProcessEnv = process.env): boolean {
+  return (
+    process.platform === 'darwin' &&
+    Boolean(env.APP_SANDBOX_CONTAINER_ID) &&
+    !env.CWS_USBMUXD_SOCKET
+  );
 }
 
 export async function listUsbmuxdDevices(timeoutMs = 600): Promise<UsbmuxdUsbDevice[]> {
@@ -236,7 +240,9 @@ function resolveAdbBinary(): string | null {
     return fromEnv;
   }
   const home = os.homedir();
+  const bundledDir = path.dirname(process.execPath);
   const candidates = [
+    path.join(bundledDir, 'adb'),
     '/opt/homebrew/bin/adb',
     '/usr/local/bin/adb',
     '/usr/bin/adb',

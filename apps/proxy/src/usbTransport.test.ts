@@ -207,6 +207,7 @@ afterEach(() => {
   delete process.env.CWS_USBMUXD_SOCKET;
   delete process.env.CWS_HID_SOCKET;
   delete process.env.CWS_BLE_SOCKET;
+  delete process.env.APP_SANDBOX_CONTAINER_ID;
 });
 
 describe('usbmuxd plist parser', () => {
@@ -304,10 +305,16 @@ describe('usbmuxd plist parser', () => {
       expect(hello.productId).toBe(0x6001);
       stream.socket.destroy();
 
-      // When CWS_HID_SOCKET + CWS_BLE_SOCKET are set (Mac App Sandbox) without explicit override, usbmuxd is skipped cleanly
-      delete process.env.CWS_USBMUXD_SOCKET;
+      // When APP_SANDBOX_CONTAINER_ID is set (Mac App Store sandbox) without explicit override, usbmuxd is skipped cleanly;
+      // non-sandboxed Direct DMG builds (CWS_HID_SOCKET + CWS_BLE_SOCKET without APP_SANDBOX_CONTAINER_ID) still access usbmuxd directly.
       process.env.CWS_HID_SOCKET = '/tmp/mock-hid.sock';
       process.env.CWS_BLE_SOCKET = '/tmp/mock-ble.sock';
+      expect(await listUsbmuxdDevices()).toEqual([
+        { deviceId: 7, serialNumber: 'UDID-STAX-007', connectionType: 'USB', productId: undefined },
+      ]);
+
+      delete process.env.CWS_USBMUXD_SOCKET;
+      process.env.APP_SANDBOX_CONTAINER_ID = 'hk.ysk.cws.proxy';
       if (process.platform === 'darwin') {
         expect(await listUsbmuxdDevices()).toEqual([]);
       }

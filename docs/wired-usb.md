@@ -46,11 +46,13 @@ Every frame over `127.0.0.1:21326` begins with a 10-byte header (`"CWSU"` magic 
 3. Plug the phone into the computer with a USB data cable (on Android, enable USB debugging and authorize the host).
 4. Start `CWS Proxy`:
    - **Linux (`uhid`)**: run `cws-proxy` (from `hk.ysk.cws.proxy`) or `yarn proxy`, open `http://127.0.0.1:8788`, press **Start**, and pick `⚡ ... (iOS USB)` or `⚡ ... (Android USB)`.
-   - **macOS (`CWS Proxy.app`)**: because the signed macOS app runs inside the App Sandbox (`com.apple.security.app-sandbox`), run the local USB mux forwarder in a terminal so the sandboxed app reaches `usbmuxd` or `adb` via `127.0.0.1:21326`:
-     ```bash
-     yarn usb-forward
-     ```
-     Then press **Start** inside `CWS Proxy.app` and pick the `⚡ ... (USB)` entry.
+   - **macOS (`CWS Proxy.app`)**:
+     - **Direct `.dmg` (Developer ID, non-sandboxed)**: press **Start** inside `CWS Proxy.app` and pick `⚡ ... (iOS USB)` or `⚡ ... (Android USB)` directly — no terminal command is needed (`CWS Proxy.app` talks directly to `/var/run/usbmuxd` and `adb`).
+     - **Mac App Store / Sandboxed build (`com.apple.security.app-sandbox`)**: run the local USB mux forwarder in a terminal so the sandboxed container (`APP_SANDBOX_CONTAINER_ID`) reaches `usbmuxd` or `adb` via `127.0.0.1:21326`:
+       ```bash
+       yarn usb-forward
+       ```
+       Then press **Start** inside `CWS Proxy.app` and pick the `⚡ ... (USB)` entry.
 
 Signing still requires press-and-hold on the phone (and the OS authenticator on release builds). Seeds are not absolutely safe.
 
@@ -113,11 +115,13 @@ CWS 1.3.0 在完全符合商店審核規範的前提下，結合**手機端原�
 3. 以具備資料傳輸功能的 USB 線將手機連接至電腦（Android 請先開啟「USB 偵錯」並授權該電腦）。
 4. 啟動 `CWS Proxy`：
    - **Linux（`uhid`）**：執行 `cws-proxy`（來自 `hk.ysk.cws.proxy`）或 `yarn proxy`，開啟 `http://127.0.0.1:8788` 按下 **Start**，並選取 `⚡ ... (iOS USB)` 或 `⚡ ... (Android USB)`。
-   - **macOS（`CWS Proxy.app`）**：由於已簽署的 macOS 應用程式運行於 App Sandbox（`com.apple.security.app-sandbox`）內，請先於終端機執行本機 USB 轉發工具，將 `usbmuxd` 或 `adb` 橋接至 `127.0.0.1:21326`：
-     ```bash
-     yarn usb-forward
-     ```
-     隨後在 `CWS Proxy.app` 按下「開始」，並選取清單中的 `⚡ ... (USB)` 裝置。
+   - **macOS（`CWS Proxy.app`）**：
+     - **官網直裝 `.dmg` 公證版（Developer ID，非沙盒）**：直接於 `CWS Proxy.app` 按下「開始」並選取 `⚡ ... (iOS USB)` 或 `⚡ ... (Android USB)` 即可，**無須開啟終端機或執行任何指令**（應用程式直接連接系統 `/var/run/usbmuxd` 及 `adb`）。
+     - **Mac App Store／沙盒組建（`com.apple.security.app-sandbox`）**：由於沙盒容器（`APP_SANDBOX_CONTAINER_ID`）限制直接存取系統通訊端，請先於終端機執行本機 USB 轉發工具，將 `usbmuxd` 或 `adb` 橋接至 `127.0.0.1:21326`：
+       ```bash
+       yarn usb-forward
+       ```
+       隨後在 `CWS Proxy.app` 按下「開始」，並選取清單中的 `⚡ ... (USB)` 裝置。
 
 所有交易與訊息簽署仍須在手機上長按確認（正式組建另須通過作業系統認證）。種子並非絕對安全。
 

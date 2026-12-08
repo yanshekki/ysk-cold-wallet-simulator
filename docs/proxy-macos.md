@@ -51,7 +51,21 @@ bash apps/proxy/macos/xcode-app.sh
 
 The script changes to `apps/proxy` and runs `xcodebuild` on `macos/CWSProxy/CWSProxy.xcodeproj`, scheme `CWS Proxy`, configuration **Debug**, destination `generic/platform=macOS`, derived data `macos/CWSProxy/DerivedData`.
 
-The shared scheme is `apps/proxy/macos/CWSProxy/CWSProxy.xcodeproj/xcshareddata/xcschemes/CWS Proxy.xcscheme`. Its Archive action is Release. No yarn script archives or notarizes.
+The shared scheme is `apps/proxy/macos/CWSProxy/CWSProxy.xcodeproj/xcshareddata/xcschemes/CWS Proxy.xcscheme`. Its Archive action is Release.
+
+For **Direct Distribution (`.dmg` signed with `Developer ID Application` + Apple Notarization, without App Sandbox)** so Wired USB connects directly to `/var/run/usbmuxd` and `adb` without `yarn usb-forward`:
+
+```bash
+# Local Debug build without App Sandbox:
+CWS_DIRECT=1 yarn workspace @cws/proxy app
+
+# Release archive + Developer ID export (uses CWSProxy-Direct.entitlements & node-direct.entitlements):
+yarn workspace @cws/proxy archive:direct
+yarn workspace @cws/proxy release:dmg
+
+# Package a notarized CWS Proxy.app into apps/proxy/dist/CWS-Proxy-1.3.0-arm64.dmg:
+yarn workspace @cws/proxy dmg "/path/to/Notarized/CWS Proxy.app"
+```
 
 The Xcode run script calls `$SRCROOT/bundle-proxy.sh`. `SRCROOT` is `apps/proxy/macos/CWSProxy`, so the file is `apps/proxy/macos/CWSProxy/bundle-proxy.sh`. That script:
 
@@ -100,7 +114,9 @@ The `--ui-port` flag belongs to `cws-proxy` and `yarn proxy`, the Linux and Wind
 
 Press Start in the top HUD (or enable **Auto-start scan on launch** in `⚙ Settings`). The page lists nearby CWS phones over Bluetooth (with visual RSSI signal bars, advertised name, model badge, and Bluetooth id) as well as cabled **Wired USB** phones (`⚡ ... (USB)`). Choose one phone to lock onto it, and optionally save an alias bookmark for 1-click switching.
 
-For **Wired USB** (`usbmuxd` on iOS, `ADB` on Android; see [wired-usb.md](wired-usb.md)), start **Wired USB** on the phone, run `yarn usb-forward` in a macOS terminal so the sandboxed `CWS Proxy.app` reaches the USB mux on `127.0.0.1:21326`, and pick the `⚡ ... (USB)` entry.
+For **Wired USB** (`usbmuxd` on iOS, `ADB` on Android; see [wired-usb.md](wired-usb.md)), start **Wired USB** on the phone and plug in the USB data cable:
+- In a **Direct `.dmg` (non-sandboxed)** build (`CWS_DIRECT=1` or `release:dmg`), `CWS Proxy.app` detects `⚡ ... (iOS USB)` and `⚡ ... (Android USB)` directly with no terminal command.
+- In a **sandboxed** build (`APP_SANDBOX_CONTAINER_ID` set), run `yarn usb-forward` in a macOS terminal so the sandboxed app reaches the USB mux on `127.0.0.1:21326`, then pick the `⚡ ... (USB)` entry.
 
 The lock file is `~/Library/Application Support/CWS Proxy/ble-lock.json` and persistent preferences/bookmarks live in `~/Library/Application Support/CWS Proxy/proxy-settings.json` (`0600`). Neither file stores a seed. If the phone changes its address, or macOS issues a new peripheral id, pick the phone again.
 
@@ -181,7 +197,21 @@ bash apps/proxy/macos/xcode-app.sh
 
 指令稿會進入 `apps/proxy`，對 `macos/CWSProxy/CWSProxy.xcodeproj` 執行 `xcodebuild`，scheme 是 `CWS Proxy`，組態是 **Debug**，目標是 `generic/platform=macOS`，derived data 是 `macos/CWSProxy/DerivedData`。
 
-共享 scheme 在 `apps/proxy/macos/CWSProxy/CWSProxy.xcodeproj/xcshareddata/xcschemes/CWS Proxy.xcscheme`。它的 Archive 動作是 Release。沒有 yarn 指令稿會封存或公證。
+共享 scheme 在 `apps/proxy/macos/CWSProxy/CWSProxy.xcodeproj/xcshareddata/xcschemes/CWS Proxy.xcscheme`。它的 Archive 動作是 Release。
+
+若要組建 **官網直裝公證版 `.dmg`（以 `Developer ID Application` 簽署及 Apple 公證、關閉 App Sandbox）**，使有線 USB 模式可直接存取 `/var/run/usbmuxd` 與 `adb` 而無須執行 `yarn usb-forward`：
+
+```bash
+# 本機非沙盒 Debug 組建：
+CWS_DIRECT=1 yarn workspace @cws/proxy app
+
+# Release 封存及 Developer ID 匯出（採用 CWSProxy-Direct.entitlements 與 node-direct.entitlements）：
+yarn workspace @cws/proxy archive:direct
+yarn workspace @cws/proxy release:dmg
+
+# 將已完成 Apple 公證的 CWS Proxy.app 封裝為 apps/proxy/dist/CWS-Proxy-1.3.0-arm64.dmg：
+yarn workspace @cws/proxy dmg "/path/to/Notarized/CWS Proxy.app"
+```
 
 Xcode 的 run script 呼叫 `$SRCROOT/bundle-proxy.sh`。`SRCROOT` 是 `apps/proxy/macos/CWSProxy`，所以檔案是 `apps/proxy/macos/CWSProxy/bundle-proxy.sh`。該指令稿會：
 
@@ -230,7 +260,9 @@ open "/Applications/CWS Proxy.app"
 
 於頂部狀態列按下「開始」（或於「⚙ 設定」開啟「啟動程式時自動開始掃描及重連」）。左欄會列出附近的藍牙 CWS 電話（顯示訊號格數 RSSI、廣播名稱、型號標籤與藍牙識別碼）及有線連接的 **USB 有線** 電話（`⚡ ... (USB)`）。選擇一部電話即可鎖定連線，並可加入常用電話書籤以便日後一鍵切換。
 
-若使用 **有線 USB 模式**（iOS `usbmuxd`、Android `ADB`；詳見 [wired-usb.md](wired-usb.md)），請先在手機開啟「USB 有線」並按下「啟動有線 USB 模擬」，再於 macOS 終端機執行 `yarn usb-forward` 將 USB 多工器轉發至 `127.0.0.1:21326`，即可在沙盒版 `CWS Proxy.app` 清單選取 `⚡ ... (USB)`。
+若使用 **有線 USB 模式**（iOS `usbmuxd`、Android `ADB`；詳見 [wired-usb.md](wired-usb.md)），請先在手機開啟「USB 有線」並按下「啟動有線 USB 模擬」，再插上 USB 資料線：
+- **官網直裝 `.dmg` 非沙盒版**（`CWS_DIRECT=1` 或 `release:dmg`）：`CWS Proxy.app` 會直接偵測 `⚡ ... (iOS USB)` 及 `⚡ ... (Android USB)`，無須執行任何終端機指令。
+- **沙盒版組建**（設有 `APP_SANDBOX_CONTAINER_ID`）：請於 macOS 終端機執行 `yarn usb-forward` 將 USB 多工器轉發至 `127.0.0.1:21326`，再於清單選取 `⚡ ... (USB)`。
 
 鎖定檔位於 `~/Library/Application Support/CWS Proxy/ble-lock.json`，偏好設定與書籤檔位於 `~/Library/Application Support/CWS Proxy/proxy-settings.json`（權限均為 `0600`），兩者均不含種子。若電話更換位址，或 macOS 發出新的周邊識別碼，請重新選取電話。
 

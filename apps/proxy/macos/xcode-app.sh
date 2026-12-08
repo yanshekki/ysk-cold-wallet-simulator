@@ -16,6 +16,12 @@ args=(
   ENABLE_PREVIEWS=NO
   CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
 )
+if [[ "${CWS_DIRECT:-0}" == "1" ]]; then
+  args+=(
+    ENABLE_APP_SANDBOX=NO
+    CODE_SIGN_ENTITLEMENTS=CWSProxy/CWSProxy-Direct.entitlements
+  )
+fi
 if [[ -n "${CWS_CODESIGN_IDENTITY:-}" ]]; then
   args+=(
     CODE_SIGN_STYLE=Manual

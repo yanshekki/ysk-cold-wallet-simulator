@@ -45,6 +45,11 @@ apps/proxy/macos/CWSProxy/DerivedData/
 **/DerivedData/
 *.provisionprofile
 *.cer
+*.certSigningRequest
+*.csr
 *.pem
+*.xcarchive/
+*.dmg
+*.pkg
 upload-keystore*
 *.keystore

@@ -152,7 +152,11 @@ cp "$ROOT/apps/proxy/ui/"* "$RESOURCES/ui/"
 
 IDENTITY="${EXPANDED_CODE_SIGN_IDENTITY:-}"
 if [ -n "$IDENTITY" ] && [ "$IDENTITY" != "-" ]; then
-  ENTITLEMENTS="$SRCROOT/CWSProxy/node.entitlements"
+  if [ "${ENABLE_APP_SANDBOX:-YES}" = "NO" ]; then
+    ENTITLEMENTS="$SRCROOT/CWSProxy/node-direct.entitlements"
+  else
+    ENTITLEMENTS="$SRCROOT/CWSProxy/node.entitlements"
+  fi
   SIGN_FLAGS=(--force --sign "$IDENTITY" --options runtime)
   if [ "${CONFIGURATION:-}" != "Debug" ]; then
     SIGN_FLAGS+=(--timestamp)
