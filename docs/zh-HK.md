@@ -2,7 +2,7 @@
 
 **版本 1.3.0（組建編號 21）** · [YSK Limited](https://ysk.hk) · [產品頁](https://ysk.hk/products/ysk-cold-wallet-simulator)
 
-[Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) · [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) · [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk)
+[Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) · [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) · [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk) · [CWS Proxy macOS (.dmg)](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg)
 
 請優先使用 Google Play。APK 屬旁載，可能需要允許未知來源。App Store 上架為免費，須 iOS 16.4 或更新，並以 iPhone 為主。本版本庫不附上 IPA。
 
@@ -28,13 +28,13 @@ CWS 是模擬器。它不是安全元件。Ledger、Trezor 及 OneKey 均未認�
 
 版本 1.3.0（組建編號 21），新增手機有線 USB 模擬模式（經 iOS `usbmuxd` 及 Android `ADB` 埠 `21326` `CWSU` 通道直連 `CWS Proxy`，配搭共用 64 位元組原生 USB HID 引擎及 Trezor 免配對 USB 橋接），並保留 1.2.1 的 Precision Bench 介面與模擬硬體螢幕、`cws-v3`（`AES-256-GCM-SIV` + `HKDF-SHA512` + `AAD`）金庫封裝與雙階段無損自動升級、自訂保險庫 PIN 與 `.cwsvault` 加密備份、五源混合真隨機引擎、十語系 BIP-39（`zh-HK`）、多群組 SLIP-39、BIP-85 子種子衍生及 `SeedQR`／`CompactSeedQR`／`ur:crypto-seed` 編解碼。種子並非絕對安全。
 
-[GitHub Release v1.1.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.1.0) 是唯一的標籤。該頁只有說明，沒有附上 APK、IPA 或桌面安裝包。其後的說明同樣沒有附上二進位檔。見 [releases/README.md](releases/README.md)。
+[GitHub Release v1.3.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.3.0) 附上已完成 Apple 公證的 macOS 安裝映像檔（[CWS-Proxy-1.3.0-arm64.dmg](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg)，SHA-256 `0b2ac7a65d800ee7c91ebd1824b9d6b35bc736a9de4272ef47f3f657d0e61542`）。完整版本紀錄見 [releases/README.md](releases/README.md)。
 
 | 產品 | 取得方式 |
 | --- | --- |
 | Android 手機 | 請優先使用 [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws)（`hk.ysk.cws`）· [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk) |
 | iOS 手機 | [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) |
-| CWS Proxy（macOS） | Mac App Store：即將推出。HID Virtual Device 的 App Store entitlement 仍是 **Submitted**，尚未獲批。從原始碼組建：[proxy-macos.md](proxy-macos.md)。 |
+| CWS Proxy（macOS） | [CWS-Proxy-1.3.0-arm64.dmg](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg)（Apple silicon，macOS 13.0 或更新；Developer ID 簽署及 Apple 公證，支援免指令有線 USB 直連及藍牙）。Mac App Store：即將推出。從原始碼組建：[proxy-macos.md](proxy-macos.md)。 |
 | CWS Proxy（Ubuntu） | 套件 `hk.ysk.cws.proxy`（amd64 與 arm64）。在 Ubuntu 執行 `bash apps/proxy/linux/build-deb.sh`，再安裝該 `.deb`。套件會安裝 `cws-proxy` 及 `uhid` 的 udev 規則。GitHub Release 沒有附上這個 `.deb`。見 [Ubuntu 安裝包](#ubuntu-安裝包)。 |
 | CWS Proxy（其他 Linux） | 沒有安裝包。請從原始碼執行 `yarn proxy`，並先套用快速開始所述的 `uhid` 規則。 |
 | CWS Proxy（Windows） | 沒有已封裝的下載。請從原始碼先組建 `@cws/native-proxy`，再執行 `yarn proxy`。Windows 沒有虛擬 HID，因此不會建立 USB HID 裝置。本機頁面是 `http://127.0.0.1:8788`。 |

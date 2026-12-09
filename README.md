@@ -4,7 +4,7 @@
 
 **Version 1.3.0 (build 21)** · [YSK Limited](https://ysk.hk) · [Product page](https://ysk.hk/products/ysk-cold-wallet-simulator)
 
-[Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) · [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) · [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk)
+[Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) · [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) · [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk) · [CWS Proxy macOS (.dmg)](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg)
 
 Prefer Google Play. The APK is a sideload and may require allowing unknown sources. The App Store listing is free, requires iOS 16.4 or later, and is iPhone-focused. This repository does not attach an IPA.
 
@@ -30,13 +30,13 @@ CWS is a simulator. It is not a secure element. Ledger, Trezor, and OneKey do no
 
 Version 1.3.0 (build 21). It adds Wired USB phone emulation (`CWSU` loopback tunnel on port `21326` over Apple `usbmuxd` on iOS and `ADB` on Android, with shared 64-byte native USB HID device sessions across Ledger, Trezor, and OneKey and zero-pairing Trezor USB bridging), building on 1.2.1's Precision Bench UI with simulated hardware screens, `cws-v3` (`AES-256-GCM-SIV` + `HKDF-SHA512` + `AAD`) vault sealing with two-phase lossless migration, Custom Vault PIN and `.cwsvault` encrypted backups, 5-source conditioned entropy engine, 10-language BIP-39 (`zh-HK` for Traditional Chinese), multi-group SLIP-39, BIP-85 child derivation, and `SeedQR`/`CompactSeedQR`/`ur:crypto-seed` codecs. Seeds are not absolutely safe.
 
-[GitHub Release v1.1.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.1.0) is the only tag. It is notes only: no APK, IPA, or desktop package is attached. Later notes do not attach binaries either. See [docs/releases/README.md](docs/releases/README.md).
+[GitHub Release v1.3.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.3.0) attaches the Apple-notarized macOS installer ([CWS-Proxy-1.3.0-arm64.dmg](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg), SHA-256 `0b2ac7a65d800ee7c91ebd1824b9d6b35bc736a9de4272ef47f3f657d0e61542`). Full release history is in [docs/releases/README.md](docs/releases/README.md).
 
 | Product | Where to get it |
 | --- | --- |
 | Android phone | Preferred: [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) (`hk.ysk.cws`) · [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk) |
 | iOS phone | [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) |
-| CWS Proxy, macOS | Mac App Store: Coming soon. The HID Virtual Device App Store entitlement is still **Submitted**. Build from source: [docs/proxy-macos.md](docs/proxy-macos.md). |
+| CWS Proxy, macOS | [CWS-Proxy-1.3.0-arm64.dmg](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg) (Apple silicon, macOS 13.0+; Developer ID signed & Apple notarized, zero-CLI Wired USB + Bluetooth). Mac App Store: Coming soon. Source build: [docs/proxy-macos.md](docs/proxy-macos.md). |
 | CWS Proxy, Ubuntu | Package `hk.ysk.cws.proxy` (amd64 and arm64). Build it on Ubuntu with `bash apps/proxy/linux/build-deb.sh`, then install the `.deb`. It installs `cws-proxy` and the `uhid` udev rule. The GitHub Release does not attach the `.deb`. See [Ubuntu package](#ubuntu-package). |
 | CWS Proxy, other Linux | No package. From source: `yarn proxy`, after the `uhid` rule in Quick start. |
 | CWS Proxy, Windows | No packaged download. From source: `yarn proxy` after building `@cws/native-proxy`. Virtual HID is not implemented on Windows, so this does not create a USB HID device. The local page is `http://127.0.0.1:8788`. |

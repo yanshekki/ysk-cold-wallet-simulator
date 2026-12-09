@@ -4,9 +4,9 @@
 
 Phone `hk.ysk.cws` · CWS Proxy `hk.ysk.cws.proxy`
 
-The source tree is **1.3.0 (build 21)**. The only git tag before this note is [v1.1.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.1.0). That GitHub Release attaches no APK, IPA, or desktop package. The notes below attach no binaries either.
+The source tree is **1.3.0 (build 21)**. [GitHub Release v1.3.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.3.0) attaches the Apple-notarized macOS Direct installer ([CWS-Proxy-1.3.0-arm64.dmg](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg)); earlier GitHub Releases (`v1.1.0`..`v1.1.7`) are notes only.
 
-Android is on [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws). The iOS App Store listing and the CWS Proxy Mac App Store listing are coming soon. A local macOS build is [../proxy-macos.md](../proxy-macos.md).
+Android is on [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) and iOS is on the [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492). CWS Proxy for macOS is available as [CWS-Proxy-1.3.0-arm64.dmg](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg) (Mac App Store listing coming soon; source build guide: [../proxy-macos.md](../proxy-macos.md)).
 
 Seeds are not absolutely safe. The public statement is [../security.md](../security.md).
 
@@ -34,9 +34,9 @@ Each note is historical. A later note does not rewrite an earlier one.
 
 手機套件 `hk.ysk.cws` · CWS Proxy 套件 `hk.ysk.cws.proxy`
 
-原始碼樹是 **1.3.0（組建編號 21）**。此說明之前唯一的 git 標籤是 [v1.1.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.1.0)。該 GitHub Release 沒有附上 APK、IPA 或桌面安裝包。下列說明同樣沒有附上二進位檔。
+原始碼樹是 **1.3.0（組建編號 21）**。[GitHub Release v1.3.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.3.0) 附上已完成 Apple 公證的 macOS 直裝映像檔（[CWS-Proxy-1.3.0-arm64.dmg](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg)）；較早的 GitHub Releases（`v1.1.0`..`v1.1.7`）僅載有版本說明。
 
-Android 在 [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws)。iOS App Store 與 CWS Proxy 的 Mac App Store 均即將推出。macOS 本機組建見 [../proxy-macos.md](../proxy-macos.md)。
+Android 已於 [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) 上架，iOS 已於 [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) 上架。CWS Proxy（macOS）可下載 [CWS-Proxy-1.3.0-arm64.dmg](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg)（Mac App Store 即將推出；從原始碼組建見 [../proxy-macos.md](../proxy-macos.md)）。
 
 種子並非絕對安全。公開說明見 [../security.md](../security.md)。
 

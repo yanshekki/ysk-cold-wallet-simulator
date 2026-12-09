@@ -12,9 +12,9 @@ A local **Debug** `CWS Proxy.app` for Apple silicon. On macOS, virtual HID is th
 
 `yarn proxy` starts the Node daemon. It does not create a macOS virtual HID device. `apps/proxy/src/main.ts` says the same thing.
 
-## Not on the Mac App Store
+## Direct `.dmg` installer & Mac App Store status
 
-The Mac App Store listing is coming soon. The HID Virtual Device App Store entitlement is still **Submitted**. This page is the from-source path until that listing exists. This repository does not publish a Mac App Store installer URL.
+For end-users on Apple silicon (macOS 13.0 or later), download the Developer ID signed & Apple notarized Direct installer from [GitHub Release v1.3.0 (`CWS-Proxy-1.3.0-arm64.dmg`)](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg) (SHA-256 `0b2ac7a65d800ee7c91ebd1824b9d6b35bc736a9de4272ef47f3f657d0e61542`). The Mac App Store listing is coming soon. The remainder of this page covers building from source.
 
 Screenshot sets for that submission live in [store/cws-proxy-macos/README.md](store/cws-proxy-macos/README.md). They are not a packaged build.
 
@@ -158,9 +158,9 @@ CWS Proxy 套件識別碼 `hk.ysk.cws.proxy` · 版本 **1.3.0（組建編號 21
 
 `yarn proxy` 啟動的是 Node 守護行程。它不會建立 macOS 虛擬 HID 裝置。`apps/proxy/src/main.ts` 亦如此說明。
 
-### 尚未在 Mac App Store
+### 官網直裝 `.dmg` 與 Mac App Store 狀態
 
-Mac App Store 即將推出。HID Virtual Device 的 App Store entitlement 仍是 **Submitted**，尚未獲批。在該上架出現之前，本頁是從原始碼組建的路徑。本版本庫沒有公布 Mac App Store 安裝檔網址。
+Apple silicon（macOS 13.0 或更新）一般用戶可直接從 [GitHub Release v1.3.0 下載 `CWS-Proxy-1.3.0-arm64.dmg`](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg)（已完成 Developer ID 簽署及 Apple 公證，SHA-256 `0b2ac7a65d800ee7c91ebd1824b9d6b35bc736a9de4272ef47f3f657d0e61542`）。Mac App Store 版本即將推出。下文說明如何從原始碼組建及打包。
 
 該次提交用的截圖在 [store/cws-proxy-macos/README.md](store/cws-proxy-macos/README.md)。那些圖不是已封裝的組建。
 
