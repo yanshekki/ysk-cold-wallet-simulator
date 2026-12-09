@@ -27,5 +27,5 @@ Seeds are not absolutely safe. This is a simulator for interoperability
 tests. Do not hold real digital assets with it. The package does not
 contain a seed, a keystore, or a provisioning profile.
 
-GitHub Release v1.1.0 does not attach this .deb. Build it from the
-repository with apps/proxy/linux/build-deb.sh.
+GitHub Release v1.3.0 attaches the amd64 and arm64 .deb packages. You can
+also build from source with apps/proxy/linux/build-deb.sh.

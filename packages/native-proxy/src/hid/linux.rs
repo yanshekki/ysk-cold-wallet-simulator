@@ -96,13 +96,22 @@ impl Drop for LinuxHid {
   }
 }
 
+fn normalize_uhid_output(raw: &[u8]) -> Vec<u8> {
+  // Linux hidraw / WebHID prepends a 0x00 report-ID byte to unnumbered 64-byte output reports.
+  if raw.len() == 65 && raw[0] == 0x00 {
+    raw[1..65].to_vec()
+  } else {
+    raw.to_vec()
+  }
+}
+
 fn handle_uhid_event(file: &mut File, buf: &[u8], sink: &Arc<Mutex<HidInner>>) {
   let kind = read_u32(buf, 0);
   if kind == UHID_OUTPUT {
     let size = read_u16(buf, 4 + UHID_DATA_MAX) as usize;
     let end = 4 + size.min(UHID_DATA_MAX);
     if end > 4 {
-      emit_input(sink, buf[4..end].to_vec());
+      emit_input(sink, normalize_uhid_output(&buf[4..end]));
     }
     return;
   }
@@ -112,7 +121,7 @@ fn handle_uhid_event(file: &mut File, buf: &[u8], sink: &Arc<Mutex<HidInner>>) {
     let start = 12;
     let end = start + size.min(UHID_DATA_MAX);
     if end <= buf.len() && end > start {
-      emit_input(sink, buf[start..end].to_vec());
+      emit_input(sink, normalize_uhid_output(&buf[start..end]));
     }
     let _ = write_set_report_reply(file, id);
     return;

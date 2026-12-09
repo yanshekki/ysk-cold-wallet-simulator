@@ -8,7 +8,7 @@ mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
 
-pub(crate) type InputFn = ThreadsafeFunction<Vec<u8>, ErrorStrategy::CalleeHandled>;
+pub(crate) type InputFn = ThreadsafeFunction<Vec<u8>, ErrorStrategy::Fatal>;
 
 pub(crate) struct HidInner {
   pub callback: Option<InputFn>,
@@ -78,7 +78,7 @@ impl VirtualHid {
 pub(crate) fn emit_input(inner: &Arc<Mutex<HidInner>>, report: Vec<u8>) {
   if let Ok(guard) = inner.lock() {
     if let Some(callback) = &guard.callback {
-      callback.call(Ok(report), ThreadsafeFunctionCallMode::NonBlocking);
+      callback.call(report, ThreadsafeFunctionCallMode::NonBlocking);
     }
   }
 }

@@ -359,12 +359,26 @@ export function withUsbDiscovery(baseIo: ProxyIo, log: LogFn): ProxyIo {
   return {
     ...baseIo,
     async scan(uuids, timeoutMs) {
-      const [usbHits, bleResult] = await Promise.all([
-        probeAllUsbPhones().catch(() => []),
+      const bleGuardMs = Math.max(timeoutMs, 500) + 1_500;
+      const blePromise = new Promise<{ ok: true; hits: Awaited<ReturnType<ProxyIo['scan']>> } | { ok: false; error: unknown }>((resolve) => {
+        const timer = setTimeout(() => {
+          resolve({ ok: false, error: new Error(`BLE scan timed out after ${bleGuardMs}ms`) });
+        }, bleGuardMs);
         baseIo
           .scan(uuids, timeoutMs)
-          .then((hits) => ({ ok: true as const, hits }))
-          .catch((error: unknown) => ({ ok: false as const, error })),
+          .then((hits) => {
+            clearTimeout(timer);
+            resolve({ ok: true, hits });
+          })
+          .catch((error: unknown) => {
+            clearTimeout(timer);
+            resolve({ ok: false, error });
+          });
+      });
+
+      const [usbHits, bleResult] = await Promise.all([
+        probeAllUsbPhones().catch(() => []),
+        blePromise,
       ]);
       if (!bleResult.ok) {
         if (usbHits.length > 0) {

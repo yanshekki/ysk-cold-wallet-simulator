@@ -4,7 +4,7 @@
 
 **Version 1.3.0 (build 21)** · [YSK Limited](https://ysk.hk) · [Product page](https://ysk.hk/products/ysk-cold-wallet-simulator)
 
-[Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) · [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) · [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk) · [CWS Proxy macOS (.dmg)](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg)
+[Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) · [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) · [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk) · [CWS Proxy macOS (.dmg)](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg) · [Ubuntu .deb (amd64)](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/hk.ysk.cws.proxy_1.3.0%2Bbuild21-1_amd64.deb) · [Ubuntu .deb (arm64)](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/hk.ysk.cws.proxy_1.3.0%2Bbuild21-1_arm64.deb)
 
 Prefer Google Play. The APK is a sideload and may require allowing unknown sources. The App Store listing is free, requires iOS 16.4 or later, and is iPhone-focused. This repository does not attach an IPA.
 
@@ -30,14 +30,14 @@ CWS is a simulator. It is not a secure element. Ledger, Trezor, and OneKey do no
 
 Version 1.3.0 (build 21). It adds Wired USB phone emulation (`CWSU` loopback tunnel on port `21326` over Apple `usbmuxd` on iOS and `ADB` on Android, with shared 64-byte native USB HID device sessions across Ledger, Trezor, and OneKey and zero-pairing Trezor USB bridging), building on 1.2.1's Precision Bench UI with simulated hardware screens, `cws-v3` (`AES-256-GCM-SIV` + `HKDF-SHA512` + `AAD`) vault sealing with two-phase lossless migration, Custom Vault PIN and `.cwsvault` encrypted backups, 5-source conditioned entropy engine, 10-language BIP-39 (`zh-HK` for Traditional Chinese), multi-group SLIP-39, BIP-85 child derivation, and `SeedQR`/`CompactSeedQR`/`ur:crypto-seed` codecs. Seeds are not absolutely safe.
 
-[GitHub Release v1.3.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.3.0) attaches the Apple-notarized macOS installer ([CWS-Proxy-1.3.0-arm64.dmg](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg), SHA-256 `0b2ac7a65d800ee7c91ebd1824b9d6b35bc736a9de4272ef47f3f657d0e61542`). Full release history is in [docs/releases/README.md](docs/releases/README.md).
+[GitHub Release v1.3.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.3.0) attaches the Apple-notarized macOS installer ([CWS-Proxy-1.3.0-arm64.dmg](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg)) and the Ubuntu 22.04/24.04 Debian packages ([amd64 .deb](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/hk.ysk.cws.proxy_1.3.0%2Bbuild21-1_amd64.deb), [arm64 .deb](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/hk.ysk.cws.proxy_1.3.0%2Bbuild21-1_arm64.deb)). Full release history is in [docs/releases/README.md](docs/releases/README.md).
 
 | Product | Where to get it |
 | --- | --- |
 | Android phone | Preferred: [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) (`hk.ysk.cws`) · [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk) |
 | iOS phone | [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) |
 | CWS Proxy, macOS | [CWS-Proxy-1.3.0-arm64.dmg](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg) (Apple silicon, macOS 13.0+; Developer ID signed & Apple notarized, zero-CLI Wired USB + Bluetooth). Mac App Store: Coming soon. Source build: [docs/proxy-macos.md](docs/proxy-macos.md). |
-| CWS Proxy, Ubuntu | Package `hk.ysk.cws.proxy` (amd64 and arm64). Build it on Ubuntu with `bash apps/proxy/linux/build-deb.sh`, then install the `.deb`. It installs `cws-proxy` and the `uhid` udev rule. The GitHub Release does not attach the `.deb`. See [Ubuntu package](#ubuntu-package). |
+| CWS Proxy, Ubuntu | Package `hk.ysk.cws.proxy` for Ubuntu 22.04 & 24.04 (`glibc >= 2.34`): [amd64 .deb](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/hk.ysk.cws.proxy_1.3.0%2Bbuild21-1_amd64.deb) · [arm64 .deb](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/hk.ysk.cws.proxy_1.3.0%2Bbuild21-1_arm64.deb) (or build from source with `bash apps/proxy/linux/build-deb.sh`). Installs `cws-proxy` and `99-cws-uhid.rules`. See [Ubuntu package](#ubuntu-package). |
 | CWS Proxy, other Linux | No package. From source: `yarn proxy`, after the `uhid` rule in Quick start. |
 | CWS Proxy, Windows | No packaged download. From source: `yarn proxy` after building `@cws/native-proxy`. Virtual HID is not implemented on Windows, so this does not create a USB HID device. The local page is `http://127.0.0.1:8788`. |
 
@@ -73,7 +73,7 @@ yarn workspace @cws/native-proxy build   # once
 yarn proxy                               # http://127.0.0.1:8788
 ```
 
-That path does not install a package. Copy `apps/proxy/udev/99-cws-uhid.rules` to `/etc/udev/rules.d/` and log in again. The rule sets group `plugdev` and mode `0660` on `/dev/uhid`. Ubuntu can install the same rule with the package below.
+That path does not install a package. Copy `apps/proxy/udev/99-cws-uhid.rules` to `/etc/udev/rules.d/` and log in again. The rule sets group `plugdev` and mode `0660` on `/dev/uhid`, and sets `plugdev` (`0660`) plus `uaccess` on the virtual Ledger (`0x2c97`) and Trezor / OneKey (`0x1209`) `hidraw` nodes created under `/devices/virtual/misc/uhid/`. Ubuntu can install the same rule automatically with the `.deb` package below.
 
 On macOS, virtual HID is the CWS Proxy app. Build and install steps are in [docs/proxy-macos.md](docs/proxy-macos.md). `yarn proxy` does not create that HID device.
 
@@ -87,7 +87,17 @@ The package name is `hk.ysk.cws.proxy`. It is a `.deb` for Ubuntu amd64 and arm6
 
 `postinst` creates the `plugdev` group if it is missing, writes `/etc/modules-load.d/cws-proxy.conf` so the kernel loads `uhid`, and runs `udevadm control --reload-rules`. `/dev/uhid` is group `plugdev`, mode `0660`. If your account is not in `plugdev`, add it and log in again before virtual HID works.
 
-GitHub Release v1.1.0 does not attach this `.deb`. Build it on Ubuntu. [`.github/workflows/cws-proxy-deb.yml`](.github/workflows/cws-proxy-deb.yml) builds amd64 (`ubuntu-24.04`) and arm64 (`ubuntu-24.04-arm`) and uploads each `.deb` as a workflow artifact. That artifact is not a GitHub Release asset.
+[GitHub Release v1.3.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.3.0) attaches prebuilt `amd64` (SHA-256 `9b6c4ba6d5211df0a8f35b91569e8a5cec69f90aecd3a7a9375c4fa58fc48cc7`) and `arm64` (SHA-256 `7d28e5dcbe00511653b22bbc6f1b53e15ff5b0376e315490be2f7d675219bccc`) `.deb` packages:
+
+```bash
+# Install directly from GitHub Release v1.3.0 (replace amd64 with arm64 on ARM Ubuntu):
+curl -fLO "https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/hk.ysk.cws.proxy_1.3.0%2Bbuild21-1_amd64.deb"
+sudo apt-get install -y "./hk.ysk.cws.proxy_1.3.0+build21-1_amd64.deb"
+sudo usermod -aG plugdev "$USER"   # then log in again
+cws-proxy                          # http://127.0.0.1:8788
+```
+
+Or build from source on Ubuntu ([`.github/workflows/cws-proxy-deb.yml`](.github/workflows/cws-proxy-deb.yml) runs the same steps on `ubuntu-24.04` and `ubuntu-24.04-arm`):
 
 ```bash
 sudo apt-get install -y build-essential pkg-config libdbus-1-dev curl ca-certificates python3 xz-utils

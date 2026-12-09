@@ -2,7 +2,7 @@
 
 **版本 1.3.0（組建編號 21）** · [YSK Limited](https://ysk.hk) · [產品頁](https://ysk.hk/products/ysk-cold-wallet-simulator)
 
-[Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) · [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) · [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk) · [CWS Proxy macOS (.dmg)](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg)
+[Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) · [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) · [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk) · [CWS Proxy macOS (.dmg)](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg) · [Ubuntu .deb (amd64)](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/hk.ysk.cws.proxy_1.3.0%2Bbuild21-1_amd64.deb) · [Ubuntu .deb (arm64)](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/hk.ysk.cws.proxy_1.3.0%2Bbuild21-1_arm64.deb)
 
 請優先使用 Google Play。APK 屬旁載，可能需要允許未知來源。App Store 上架為免費，須 iOS 16.4 或更新，並以 iPhone 為主。本版本庫不附上 IPA。
 
@@ -28,14 +28,14 @@ CWS 是模擬器。它不是安全元件。Ledger、Trezor 及 OneKey 均未認�
 
 版本 1.3.0（組建編號 21），新增手機有線 USB 模擬模式（經 iOS `usbmuxd` 及 Android `ADB` 埠 `21326` `CWSU` 通道直連 `CWS Proxy`，配搭共用 64 位元組原生 USB HID 引擎及 Trezor 免配對 USB 橋接），並保留 1.2.1 的 Precision Bench 介面與模擬硬體螢幕、`cws-v3`（`AES-256-GCM-SIV` + `HKDF-SHA512` + `AAD`）金庫封裝與雙階段無損自動升級、自訂保險庫 PIN 與 `.cwsvault` 加密備份、五源混合真隨機引擎、十語系 BIP-39（`zh-HK`）、多群組 SLIP-39、BIP-85 子種子衍生及 `SeedQR`／`CompactSeedQR`／`ur:crypto-seed` 編解碼。種子並非絕對安全。
 
-[GitHub Release v1.3.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.3.0) 附上已完成 Apple 公證的 macOS 安裝映像檔（[CWS-Proxy-1.3.0-arm64.dmg](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg)，SHA-256 `0b2ac7a65d800ee7c91ebd1824b9d6b35bc736a9de4272ef47f3f657d0e61542`）。完整版本紀錄見 [releases/README.md](releases/README.md)。
+[GitHub Release v1.3.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.3.0) 附上已完成 Apple 公證的 macOS 安裝映像檔（[CWS-Proxy-1.3.0-arm64.dmg](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg)）以及 Ubuntu 22.04／24.04 `.deb` 安裝包（[amd64 .deb](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/hk.ysk.cws.proxy_1.3.0%2Bbuild21-1_amd64.deb)、[arm64 .deb](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/hk.ysk.cws.proxy_1.3.0%2Bbuild21-1_arm64.deb)）。完整版本紀錄見 [releases/README.md](releases/README.md)。
 
 | 產品 | 取得方式 |
 | --- | --- |
 | Android 手機 | 請優先使用 [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws)（`hk.ysk.cws`）· [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk) |
 | iOS 手機 | [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) |
 | CWS Proxy（macOS） | [CWS-Proxy-1.3.0-arm64.dmg](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg)（Apple silicon，macOS 13.0 或更新；Developer ID 簽署及 Apple 公證，支援免指令有線 USB 直連及藍牙）。Mac App Store：即將推出。從原始碼組建：[proxy-macos.md](proxy-macos.md)。 |
-| CWS Proxy（Ubuntu） | 套件 `hk.ysk.cws.proxy`（amd64 與 arm64）。在 Ubuntu 執行 `bash apps/proxy/linux/build-deb.sh`，再安裝該 `.deb`。套件會安裝 `cws-proxy` 及 `uhid` 的 udev 規則。GitHub Release 沒有附上這個 `.deb`。見 [Ubuntu 安裝包](#ubuntu-安裝包)。 |
+| CWS Proxy（Ubuntu） | 套件 `hk.ysk.cws.proxy`（Ubuntu 22.04 與 24.04，`glibc >= 2.34`）：[amd64 .deb](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/hk.ysk.cws.proxy_1.3.0%2Bbuild21-1_amd64.deb) · [arm64 .deb](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/hk.ysk.cws.proxy_1.3.0%2Bbuild21-1_arm64.deb)（亦可用 `bash apps/proxy/linux/build-deb.sh` 從原始碼組建）。套件會安裝 `cws-proxy` 及 `99-cws-uhid.rules`。見 [Ubuntu 安裝包](#ubuntu-安裝包)。 |
 | CWS Proxy（其他 Linux） | 沒有安裝包。請從原始碼執行 `yarn proxy`，並先套用快速開始所述的 `uhid` 規則。 |
 | CWS Proxy（Windows） | 沒有已封裝的下載。請從原始碼先組建 `@cws/native-proxy`，再執行 `yarn proxy`。Windows 沒有虛擬 HID，因此不會建立 USB HID 裝置。本機頁面是 `http://127.0.0.1:8788`。 |
 
@@ -71,7 +71,7 @@ yarn workspace @cws/native-proxy build   # 一次
 yarn proxy                               # http://127.0.0.1:8788
 ```
 
-這條路徑不會安裝套件。請把 `apps/proxy/udev/99-cws-uhid.rules` 複製到 `/etc/udev/rules.d/`，然後重新登入。該規則把 `/dev/uhid` 的群組設為 `plugdev`，模式設為 `0660`。Ubuntu 可以用下面的套件安裝同一條規則。
+這條路徑不會安裝套件。請把 `apps/proxy/udev/99-cws-uhid.rules` 複製到 `/etc/udev/rules.d/`，然後重新登入。該規則把 `/dev/uhid` 的群組設為 `plugdev`、模式設為 `0660`，並為 `/devices/virtual/misc/uhid/` 下建立的虛擬 Ledger（`0x2c97`）及 Trezor／OneKey（`0x1209`）`hidraw` 節點設定 `plugdev`（`0660`）與 `uaccess` 桌面存取權限。Ubuntu 可以用下面的 `.deb` 套件自動安裝同一條規則。
 
 在 macOS，虛擬 HID 是 CWS Proxy 應用程式。組建與安裝步驟見 [proxy-macos.md](proxy-macos.md)。`yarn proxy` 不會建立該 HID 裝置。
 
@@ -85,7 +85,17 @@ yarn proxy                               # http://127.0.0.1:8788
 
 `postinst` 在系統沒有 `plugdev` 群組時會建立它，寫入 `/etc/modules-load.d/cws-proxy.conf` 以便核心載入 `uhid`，並執行 `udevadm control --reload-rules`。`/dev/uhid` 的群組是 `plugdev`，模式是 `0660`。若你的帳戶不在 `plugdev`，請先加入，然後重新登入，虛擬 HID 才可使用。
 
-GitHub Release v1.1.0 沒有附上這個 `.deb`。請在 Ubuntu 上組建。[`.github/workflows/cws-proxy-deb.yml`](../.github/workflows/cws-proxy-deb.yml) 會在 `ubuntu-24.04` 組建 amd64、在 `ubuntu-24.04-arm` 組建 arm64，並把每個 `.deb` 上傳為工作流程成品。該成品不是 GitHub Release 的附件。
+[GitHub Release v1.3.0](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/tag/v1.3.0) 已附上預先組建的 `amd64`（SHA-256 `9b6c4ba6d5211df0a8f35b91569e8a5cec69f90aecd3a7a9375c4fa58fc48cc7`）與 `arm64`（SHA-256 `7d28e5dcbe00511653b22bbc6f1b53e15ff5b0376e315490be2f7d675219bccc`）`.deb` 安裝包：
+
+```bash
+# 直接安裝 GitHub Release v1.3.0 發行的 .deb（ARM 架構 Ubuntu 請將 amd64 改為 arm64）：
+curl -fLO "https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/hk.ysk.cws.proxy_1.3.0%2Bbuild21-1_amd64.deb"
+sudo apt-get install -y "./hk.ysk.cws.proxy_1.3.0+build21-1_amd64.deb"
+sudo usermod -aG plugdev "$USER"   # 然後重新登入
+cws-proxy                          # http://127.0.0.1:8788
+```
+
+亦可在 Ubuntu 上從原始碼組建（[`.github/workflows/cws-proxy-deb.yml`](../.github/workflows/cws-proxy-deb.yml) 於 `ubuntu-24.04` 及 `ubuntu-24.04-arm` 執行相同組建與檢查流程）：
 
 ```bash
 sudo apt-get install -y build-essential pkg-config libdbus-1-dev curl ca-certificates python3 xz-utils

@@ -136,12 +136,21 @@ pub async fn identify(id: String) -> Result<()> {
 }
 
 pub async fn scan_ble(service_uuids: Vec<String>, timeout_ms: u32) -> Result<Vec<ScanResult>> {
+  let hard_deadline = Duration::from_millis((timeout_ms.max(300) as u64).saturating_add(1_500));
+  tokio::time::timeout(hard_deadline, scan_ble_inner(service_uuids, timeout_ms))
+    .await
+    .map_err(|_| Error::from_reason("Bluetooth scan timed out (no responsive adapter)"))?
+}
+
+async fn scan_ble_inner(service_uuids: Vec<String>, timeout_ms: u32) -> Result<Vec<ScanResult>> {
   let uuids = service_uuids
     .iter()
     .map(|item| parse_uuid(item))
     .collect::<Result<Vec<_>>>()?;
   disconnect_known().await;
-  let adapter = ensure_central().await?;
+  let adapter = tokio::time::timeout(Duration::from_millis(1_200), ensure_central())
+    .await
+    .map_err(|_| Error::from_reason("Bluetooth adapter lookup timed out"))??;
   let _ = adapter.stop_scan().await;
   // iOS often omits the 128-bit service UUID when the GAP name is long.
   // Filter in JS by UUID *or* advertised name instead of at CoreBluetooth.
@@ -330,7 +339,7 @@ impl BleDevice {
   }
 
   pub fn on_notify(&self, callback: JsFunction) -> Result<()> {
-    let tsfn: ThreadsafeFunction<Vec<u8>, ErrorStrategy::CalleeHandled> = callback
+    let tsfn: ThreadsafeFunction<Vec<u8>, ErrorStrategy::Fatal> = callback
       .create_threadsafe_function(0, |ctx| {
         let buffer = ctx.env.create_buffer_with_data(ctx.value)?;
         Ok(vec![buffer.into_unknown()])
@@ -341,7 +350,7 @@ impl BleDevice {
         return;
       };
       while let Some(value) = rx.recv().await {
-        tsfn.call(Ok(value), ThreadsafeFunctionCallMode::Blocking);
+        tsfn.call(value, ThreadsafeFunctionCallMode::Blocking);
       }
     });
     Ok(())

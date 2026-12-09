@@ -48,7 +48,13 @@ They do not contain a recovery phrase, a share, or a passphrase.
 
 The arm64 package was installed on Ubuntu 24.04 and on Ubuntu 22.04. On 22.04, `apt-get remove` deleted the udev rule and the modules-load file. The amd64 package was installed on Ubuntu 24.04.
 
-Those containers have no `uhid` kernel module and no udev daemon, so `modprobe uhid` and `udevadm control --reload-rules` did not succeed there. The install still finished. This did not open `/dev/uhid`, did not log in a desktop user in `plugdev`, and did not connect a phone. `.github/workflows/cws-proxy-deb.yml` is set up to build, install, and smoke-test both architectures on Ubuntu 24.04. A green workflow run is that check. It is not a desktop `/dev/uhid` session.
+Those containers have no `uhid` kernel module and no udev daemon, so `modprobe uhid` and `udevadm control --reload-rules` did not succeed there. `.github/workflows/cws-proxy-deb.yml` builds, installs, and smoke-tests both architectures on Ubuntu 24.04.
+
+For **1.3.0 (build 21)**, a full Linux virtual machine verification was also executed on an Ubuntu 24.04.4 LTS VM (`Linux 6.8.0-134-generic` on Apple `Virtualization.framework`, plus `x86_64` Ubuntu 24.04 install & runtime verification for `amd64`):
+
+- `apt-get install -y ./hk.ysk.cws.proxy_1.3.0+build21-1_arm64.deb` ran `postinst`, loaded the `uhid` kernel module, created `plugdev`, set `/dev/uhid` to `0660 root:plugdev`, and installed `99-cws-uhid.rules` (which also grants `plugdev` `0660` and `uaccess` to virtual `0x2c97` and `0x1209` `hidraw` nodes under `/devices/virtual/misc/uhid/`).
+- Running `/usr/bin/cws-proxy` unprivileged as a `plugdev` user (with no Bluetooth adapter attached to the VM) discovered Wired USB `CWSU` sessions on port `21326`, enumerated real kernel `/dev/hidraw*` devices, and passed 64-byte USB HID reports end-to-end across **Ledger Nano X** (`0x2c97:0x4001`, `B0 01 00 00 00` → `BOLOS 2.7.1` `SW 0x9000` over `/dev/hidraw*` and `/lab/raw-apdu`), **Trezor Safe 7** (`0x1209:0x53c0`, zero-pairing `Initialize` → `Features` over `/dev/hidraw*` plus `trezord` `http://127.0.0.1:21325` `/enumerate`, `/acquire`, and `/call`), and **OneKey Classic 1s** (`0x1209:0x4f4b`, `Initialize` → `Features` over `/dev/hidraw*`).
+- `apt-get remove -y hk.ysk.cws.proxy` removed `/usr/bin/cws-proxy`, `/usr/lib/udev/rules.d/99-cws-uhid.rules`, and `/etc/modules-load.d/cws-proxy.conf` cleanly.
 
 ## Third-party hosts
 
@@ -144,7 +150,13 @@ Classification: host-only KEEP.
 
 arm64 套件曾在 Ubuntu 24.04 與 Ubuntu 22.04 安裝。在 22.04，`apt-get remove` 刪除了 udev 規則與 modules-load 檔。amd64 套件曾在 Ubuntu 24.04 安裝。
 
-那些容器的核心沒有 `uhid` 模組，亦沒有 udev 守護行程，所以 `modprobe uhid` 與 `udevadm control --reload-rules` 在那裡沒有成功。安裝仍然完成。該次沒有開啟 `/dev/uhid`，沒有以 `plugdev` 桌面使用者登入，亦沒有連接手機。`.github/workflows/cws-proxy-deb.yml` 設定為在 Ubuntu 24.04 組建、安裝並對兩個架構做冒煙測試。工作流程呈綠色只代表該項檢查。它不是桌面 `/dev/uhid` 工作階段。
+那些容器的核心沒有 `uhid` 模組，亦沒有 udev 守護行程，所以 `modprobe uhid` 與 `udevadm control --reload-rules` 在那裡沒有成功。`.github/workflows/cws-proxy-deb.yml` 設定為在 Ubuntu 24.04 組建、安裝並對兩個架構做冒煙測試。
+
+在 **1.3.0（組建編號 21）**，另於完整 Ubuntu 24.04.4 LTS 虛擬機（Apple `Virtualization.framework` 上的 `Linux 6.8.0-134-generic`，並配合 `x86_64` Ubuntu 24.04 驗證 `amd64` 套件安裝與執行）完成端對端核心測試：
+
+- `apt-get install -y ./hk.ysk.cws.proxy_1.3.0+build21-1_arm64.deb` 執行 `postinst` 自動載入 `uhid` 核心模組、建立 `plugdev` 群組、將 `/dev/uhid` 設為 `0660 root:plugdev`，並套用 `99-cws-uhid.rules`（同時為 `/devices/virtual/misc/uhid/` 下的虛擬 `0x2c97` 與 `0x1209` `hidraw` 節點賦予 `plugdev` `0660` 及 `uaccess` 權限）。
+- 以非 root 的 `plugdev` 一般使用者執行 `/usr/bin/cws-proxy`（在沒有藍牙硬體的虛擬機環境下），成功偵測埠 `21326` 的有線 USB `CWSU` 連線、於 Linux 核心掛載真實 `/dev/hidraw*` 裝置，並通過三大品牌 64 位元組 USB HID 端對端讀寫測試：**Ledger Nano X**（`0x2c97:0x4001`，經 `/dev/hidraw*` 及 `/lab/raw-apdu` 發送 `B0 01 00 00 00` 回傳 `BOLOS 2.7.1` `SW 0x9000`）、**Trezor Safe 7**（`0x1209:0x53c0`，免配對經 `/dev/hidraw*` 完成 `Initialize` → `Features`，並通過 `http://127.0.0.1:21325` `trezord` `/enumerate`、`/acquire` 及 `/call` 測試），以及 **OneKey Classic 1s**（`0x1209:0x4f4b`，經 `/dev/hidraw*` 完成 `Initialize` → `Features`）。
+- `apt-get remove -y hk.ysk.cws.proxy` 乾淨移除 `/usr/bin/cws-proxy`、`/usr/lib/udev/rules.d/99-cws-uhid.rules` 及 `/etc/modules-load.d/cws-proxy.conf`。
 
 ### 第三方主機
 

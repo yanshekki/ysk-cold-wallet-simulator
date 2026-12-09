@@ -349,6 +349,15 @@ describe('End-to-end Wired USB CWS Proxy (Ledger, Trezor + trezord, OneKey)', ()
     };
     const io = withUsbDiscovery(baseIo, () => undefined);
 
+    // Verify a hung D-Bus / BlueZ scan on a Bluetooth-less Linux VM never blocks USB discovery indefinitely
+    const hungBleIo = withUsbDiscovery(
+      { ...baseIo, scan: () => new Promise(() => {}) },
+      () => undefined,
+    );
+    const usbOnlyHits = await hungBleIo.scan([], 50);
+    expect(usbOnlyHits).toHaveLength(1);
+    expect(usbOnlyHits[0]!.id).toContain('usb:');
+
     const loop = runProxy(io, () => undefined, abort.signal, {
       status,
       trezordPort: 0,

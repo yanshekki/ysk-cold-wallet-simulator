@@ -66,8 +66,12 @@ function padReport(report: Uint8Array): Buffer {
 export function wrapNativeHid(device: InstanceType<typeof native.VirtualHid>): HidPort {
   const listeners: Array<(report: Uint8Array) => void> = [];
   const pending: Uint8Array[] = [];
-  device.onInput((report: unknown) => {
-    const bytes = asBytes(report);
+  (device.onInput as (cb: (first: unknown, second?: unknown) => void) => void)((first, second) => {
+    const raw = first == null && second !== undefined ? second : first;
+    if (raw == null) {
+      return;
+    }
+    const bytes = asBytes(raw);
     if (listeners.length === 0) {
       if (pending.length < 8) {
         pending.push(bytes);
@@ -122,8 +126,12 @@ export function wrapNativeBle(device: InstanceType<typeof native.BleDevice>): Bl
   isConnected(): Promise<boolean>;
 } {
   const listeners: Array<(packet: Uint8Array) => void> = [];
-  device.onNotify((packet: unknown) => {
-    const bytes = asBytes(packet);
+  (device.onNotify as (cb: (first: unknown, second?: unknown) => void) => void)((first, second) => {
+    const raw = first == null && second !== undefined ? second : first;
+    if (raw == null) {
+      return;
+    }
+    const bytes = asBytes(raw);
     for (const listener of listeners) {
       listener(bytes);
     }

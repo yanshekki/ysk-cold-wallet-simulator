@@ -1,2 +1,6 @@
-# Allow the plugdev group to create virtual HID gadgets for cws-proxy.
+# Allow the plugdev group to create virtual HID gadgets for cws-proxy, and allow
+# local wallet clients (Chrome WebHID, Ledger Live, OneKey, Trezor) to open the
+# emulated Ledger (0x2c97) and Trezor/OneKey (0x1209) hidraw nodes under uhid.
 KERNEL=="uhid", GROUP="plugdev", MODE="0660"
+SUBSYSTEM=="hidraw", DEVPATH=="/devices/virtual/misc/uhid/0003:2C97:*/hidraw/hidraw*", GROUP="plugdev", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="hidraw", DEVPATH=="/devices/virtual/misc/uhid/0003:1209:*/hidraw/hidraw*", GROUP="plugdev", MODE="0660", TAG+="uaccess"
