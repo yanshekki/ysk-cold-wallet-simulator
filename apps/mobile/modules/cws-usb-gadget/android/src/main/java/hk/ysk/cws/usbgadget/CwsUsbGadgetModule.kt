@@ -1,5 +1,7 @@
 package hk.ysk.cws.usbgadget
 
+import android.content.Intent
+import android.provider.Settings
 import android.util.Base64
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -24,11 +26,27 @@ class CwsUsbGadgetModule : Module() {
     }
 
     AsyncFunction("probeCapabilities") {
+      val (devEnabled, adbEnabled) = readAndroidPrerequisites()
       mapOf(
         "platform" to "android",
         "tunnelSupported" to true,
-        "transportHint" to "adb"
+        "transportHint" to "adb",
+        "developerOptionsEnabled" to devEnabled,
+        "usbDebuggingEnabled" to adbEnabled
       )
+    }
+
+    AsyncFunction("checkPrerequisites") {
+      val (devEnabled, adbEnabled) = readAndroidPrerequisites()
+      mapOf(
+        "platform" to "android",
+        "developerOptionsEnabled" to devEnabled,
+        "usbDebuggingEnabled" to adbEnabled
+      )
+    }
+
+    AsyncFunction("openDeveloperSettings") {
+      openDeveloperSettingsInternal()
     }
 
     AsyncFunction("startTunnelServer") { port: Int ->
@@ -43,6 +61,55 @@ class CwsUsbGadgetModule : Module() {
     AsyncFunction("stopTunnelServer") {
       stopTunnelInternal()
     }
+  }
+
+  private fun resolveContext() = appContext.currentActivity ?: appContext.reactContext
+
+  private fun readAndroidPrerequisites(): Pair<Boolean, Boolean> {
+    val context = resolveContext() ?: return Pair(true, true)
+    val resolver = context.contentResolver
+    val developerOptionsEnabled = try {
+      Settings.Global.getInt(resolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) != 0
+    } catch (_: Throwable) {
+      true
+    }
+    val usbDebuggingEnabled = try {
+      Settings.Global.getInt(resolver, Settings.Global.ADB_ENABLED, 0) != 0
+    } catch (_: Throwable) {
+      true
+    }
+    return Pair(developerOptionsEnabled, usbDebuggingEnabled)
+  }
+
+  private fun openDeveloperSettingsInternal(): Boolean {
+    val activity = appContext.currentActivity
+    val context = activity ?: appContext.reactContext ?: return false
+    val (devEnabled, _) = readAndroidPrerequisites()
+    val actions = if (devEnabled) {
+      listOf(
+        Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS,
+        Settings.ACTION_DEVICE_INFO_SETTINGS,
+        Settings.ACTION_SETTINGS
+      )
+    } else {
+      listOf(
+        Settings.ACTION_DEVICE_INFO_SETTINGS,
+        Settings.ACTION_SETTINGS
+      )
+    }
+    for (action in actions) {
+      try {
+        val intent = Intent(action)
+        if (activity == null) {
+          intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        return true
+      } catch (_: Throwable) {
+        // Fallback to next Settings intent
+      }
+    }
+    return false
   }
 
   private fun startTunnelInternal(port: Int): Map<String, Any> {

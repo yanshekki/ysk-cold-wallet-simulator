@@ -20,6 +20,8 @@ ios/
 !apps/mobile/modules/**/android/**
 !apps/mobile/modules/**/ios/
 !apps/mobile/modules/**/ios/**
+apps/mobile/modules/**/build/
+apps/mobile/modules/**/.cxx/
 apps/mobile/android/
 apps/mobile/ios/
 apps/mobile/.expo/

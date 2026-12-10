@@ -27,6 +27,59 @@ export interface UsbCapabilities {
   platform: 'ios' | 'android' | 'web';
   tunnelSupported: boolean;
   transportHint: 'usbmuxd' | 'adb' | 'unsupported';
+  developerOptionsEnabled?: boolean;
+  usbDebuggingEnabled?: boolean;
+}
+
+export interface UsbPrerequisites {
+  platform: 'ios' | 'android' | 'web';
+  developerOptionsEnabled: boolean;
+  usbDebuggingEnabled: boolean;
+}
+
+export type UsbReadinessStatus = 'ready' | 'need-developer-mode' | 'need-usb-debugging';
+
+export interface UsbReadinessAlertKeys {
+  status: Exclude<UsbReadinessStatus, 'ready'>;
+  titleKey: 'pro.usbDevModeAlertTitle' | 'pro.usbDebuggingAlertTitle';
+  bodyKey: 'pro.usbDevModeAlertBody' | 'pro.usbDebuggingAlertBody';
+  openSettingsKey: 'pro.usbOpenSettings';
+}
+
+export function evaluateUsbReadiness(prereqs: UsbPrerequisites): UsbReadinessStatus {
+  if (prereqs.platform !== 'android') {
+    return 'ready';
+  }
+  if (!prereqs.developerOptionsEnabled) {
+    return 'need-developer-mode';
+  }
+  if (!prereqs.usbDebuggingEnabled) {
+    return 'need-usb-debugging';
+  }
+  return 'ready';
+}
+
+export function getUsbReadinessAlertKeys(
+  prereqs: UsbPrerequisites,
+): UsbReadinessAlertKeys | null {
+  const status = evaluateUsbReadiness(prereqs);
+  if (status === 'ready') {
+    return null;
+  }
+  if (status === 'need-developer-mode') {
+    return {
+      status,
+      titleKey: 'pro.usbDevModeAlertTitle',
+      bodyKey: 'pro.usbDevModeAlertBody',
+      openSettingsKey: 'pro.usbOpenSettings',
+    };
+  }
+  return {
+    status,
+    titleKey: 'pro.usbDebuggingAlertTitle',
+    bodyKey: 'pro.usbDebuggingAlertBody',
+    openSettingsKey: 'pro.usbOpenSettings',
+  };
 }
 
 export interface UsbTunnelServerInfo {
@@ -47,6 +100,7 @@ export interface UsbBinaryDataEvent {
 
 export interface UsbNativeDriver {
   probeCapabilities(): Promise<UsbCapabilities>;
+  checkPrerequisites?(): Promise<UsbPrerequisites>;
   startTunnelServer(port: number): Promise<UsbTunnelServerInfo>;
   sendTunnelData(base64: string): Promise<boolean>;
   stopTunnelServer(): Promise<void>;
@@ -81,6 +135,17 @@ export async function startUsbLink(
 ): Promise<UsbPeripheralHandle> {
   const port = options?.port ?? CWS_USB_PORT;
   const platform = options?.platform ?? 'ios';
+
+  if (platform === 'android' && driver.checkPrerequisites) {
+    const prereqs = await driver.checkPrerequisites();
+    const readiness = evaluateUsbReadiness(prereqs);
+    if (readiness === 'need-developer-mode') {
+      throw new Error('pro.usbDevModeAlertBody');
+    }
+    if (readiness === 'need-usb-debugging') {
+      throw new Error('pro.usbDebuggingAlertBody');
+    }
+  }
 
   let session: UsbDeviceSession | null = spawnSession();
   let stopped = false;

@@ -4,28 +4,43 @@ import type { UsbDeviceSession } from '@cws/sdk';
 import {
   addUsbClientStateListener,
   addUsbTunnelDataListener,
+  checkUsbPrerequisites,
+  openUsbDeveloperSettings,
   probeUsbCapabilities,
   sendUsbTunnelData,
   startUsbTunnelServer,
   stopUsbTunnelServer,
 } from '../../modules/cws-usb-gadget/src';
 import {
+  evaluateUsbReadiness,
+  getUsbReadinessAlertKeys,
   startUsbLink,
   type UsbCapabilities,
   type UsbNativeDriver,
   type UsbPeripheralCallbacks,
   type UsbPeripheralHandle,
+  type UsbPrerequisites,
+  type UsbReadinessAlertKeys,
+  type UsbReadinessStatus,
 } from './usbPeripheralLink';
 
 export {
+  checkUsbPrerequisites,
+  evaluateUsbReadiness,
+  getUsbReadinessAlertKeys,
+  openUsbDeveloperSettings,
   probeUsbCapabilities,
   type UsbCapabilities,
   type UsbPeripheralCallbacks,
   type UsbPeripheralHandle,
+  type UsbPrerequisites,
+  type UsbReadinessAlertKeys,
+  type UsbReadinessStatus,
 };
 
 const nativeDriver: UsbNativeDriver = {
   probeCapabilities: probeUsbCapabilities,
+  checkPrerequisites: checkUsbPrerequisites,
   startTunnelServer: startUsbTunnelServer,
   sendTunnelData: sendUsbTunnelData,
   stopTunnelServer: stopUsbTunnelServer,

@@ -1,15 +1,25 @@
 import type { DeviceModel } from '@cws/contracts';
 import type { UsbDeviceSession } from '@cws/sdk';
-import type {
-  UsbCapabilities,
-  UsbPeripheralCallbacks,
-  UsbPeripheralHandle,
+import {
+  evaluateUsbReadiness,
+  getUsbReadinessAlertKeys,
+  type UsbCapabilities,
+  type UsbPeripheralCallbacks,
+  type UsbPeripheralHandle,
+  type UsbPrerequisites,
+  type UsbReadinessAlertKeys,
+  type UsbReadinessStatus,
 } from './usbPeripheralLink';
 
-export type {
-  UsbCapabilities,
-  UsbPeripheralCallbacks,
-  UsbPeripheralHandle,
+export {
+  evaluateUsbReadiness,
+  getUsbReadinessAlertKeys,
+  type UsbCapabilities,
+  type UsbPeripheralCallbacks,
+  type UsbPeripheralHandle,
+  type UsbPrerequisites,
+  type UsbReadinessAlertKeys,
+  type UsbReadinessStatus,
 };
 
 export async function probeUsbCapabilities(): Promise<UsbCapabilities> {
@@ -17,7 +27,21 @@ export async function probeUsbCapabilities(): Promise<UsbCapabilities> {
     platform: 'web',
     tunnelSupported: false,
     transportHint: 'unsupported',
+    developerOptionsEnabled: true,
+    usbDebuggingEnabled: true,
   };
+}
+
+export async function checkUsbPrerequisites(): Promise<UsbPrerequisites> {
+  return {
+    platform: 'web',
+    developerOptionsEnabled: true,
+    usbDebuggingEnabled: true,
+  };
+}
+
+export async function openUsbDeveloperSettings(): Promise<boolean> {
+  return false;
 }
 
 export async function startUsbEmulation(

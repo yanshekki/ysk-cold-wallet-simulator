@@ -598,7 +598,14 @@ export const fr: MessageTree = {
     usbHintTunnelIos:
       'Branchez en USB sur Mac ou Linux. CWS Proxy se connecte via usbmuxd (port 21326) sans Bluetooth.',
     usbHintTunnelAndroid:
-      'Branchez en USB avec le débogage USB activé. CWS Proxy redirige automatiquement le port ADB 21326.',
+      'Nécessite le Mode développeur et le débogage USB sur Android. Branchez en USB sur Mac ou Linux et CWS Proxy redirige automatiquement le port ADB 21326.',
+    usbDevModeAlertTitle: 'Mode développeur requis',
+    usbDevModeAlertBody:
+      'Le mode USB filaire sur Android nécessite le Mode développeur (Options pour les développeurs) et le débogage USB. Ouvrez Paramètres → À propos du téléphone, touchez 7 fois Numéro de build pour activer le Mode développeur, puis activez le Débogage USB.',
+    usbDebuggingAlertTitle: 'Débogage USB requis',
+    usbDebuggingAlertBody:
+      'Le Mode développeur est activé, mais le débogage USB est désactivé. Ouvrez les Options pour les développeurs et activez le Débogage USB avant de démarrer l’USB filaire.',
+    usbOpenSettings: 'Ouvrir les paramètres',
     usbNativeMissing:
       'Recompilez l’application native (npx expo run:ios ou run:android) pour activer le module CwsUsbGadget.',
     usbStartFailed: 'Impossible de démarrer l’émulation USB.',

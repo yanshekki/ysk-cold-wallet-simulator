@@ -5,6 +5,7 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   Alert,
+  AppState as RNAppState,
   Platform,
   Pressable,
   StyleSheet,
@@ -59,6 +60,12 @@ import { useT } from '../../src/i18n';
 import { SecretScreenshotBoundary } from '../../src/seeds/secretScreenshot';
 import { useAppState } from '../../src/state/AppState';
 import { isWalletPrepTimeout, runWalletPrep } from '../../src/state/walletPrep';
+import {
+  checkUsbPrerequisites,
+  getUsbReadinessAlertKeys,
+  openUsbDeveloperSettings,
+  type UsbPrerequisites,
+} from '../../src/usb/usbPeripheral';
 
 const BRANDS: Brand[] = ['ledger', 'trezor', 'onekey'];
 const FAULT_OPTIONS: Array<{ sw: number | null; key: string; short: string }> = [
@@ -104,6 +111,7 @@ export default function DeviceScreen() {
   } = useAppState();
 
   const [transportTab, setTransportTab] = useState<'ble' | 'usb' | 'qr'>('ble');
+  const [androidUsbPrereqs, setAndroidUsbPrereqs] = useState<UsbPrerequisites | null>(null);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -141,6 +149,32 @@ export default function DeviceScreen() {
       setScanOpen(false);
     }
   }, [pending]);
+
+  const refreshAndroidUsbPrereqs = useCallback(async (): Promise<UsbPrerequisites | null> => {
+    if (Platform.OS !== 'android') {
+      return null;
+    }
+    try {
+      const next = await checkUsbPrerequisites();
+      setAndroidUsbPrereqs(next);
+      return next;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || transportTab !== 'usb') {
+      return;
+    }
+    void refreshAndroidUsbPrereqs();
+    const sub = RNAppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void refreshAndroidUsbPrereqs();
+      }
+    });
+    return () => sub.remove();
+  }, [refreshAndroidUsbPrereqs, transportTab]);
 
   const gapName = (item: DeviceModel) =>
     bleGapLocalName(item, { token: settings.bleIdentityToken, suffix: settings.bleNameSuffix });
@@ -185,6 +219,22 @@ export default function DeviceScreen() {
   };
 
   const onStartUsb = async () => {
+    if (Platform.OS === 'android') {
+      const prereqs = await refreshAndroidUsbPrereqs();
+      const alertKeys = prereqs ? getUsbReadinessAlertKeys(prereqs) : null;
+      if (alertKeys) {
+        Alert.alert(t(alertKeys.titleKey), t(alertKeys.bodyKey), [
+          { text: t('common.cancel'), style: 'cancel' },
+          {
+            text: t(alertKeys.openSettingsKey),
+            onPress: () => {
+              void openUsbDeveloperSettings();
+            },
+          },
+        ]);
+        return;
+      }
+    }
     setBusy(true);
     setLocalError(null);
     try {
@@ -473,6 +523,8 @@ export default function DeviceScreen() {
 
   const activeModel = model ?? ALL_MODELS[0]!;
   const faultShort = FAULT_OPTIONS.find((f) => f.sw === faultCode)?.short ?? null;
+  const androidUsbAlert =
+    Platform.OS === 'android' && androidUsbPrereqs ? getUsbReadinessAlertKeys(androidUsbPrereqs) : null;
 
   const renderPassphraseButton = () => {
     if (!seed || seed.backup === 'slip39' || seed.backup === 'raw-seed') {
@@ -762,6 +814,24 @@ export default function DeviceScreen() {
               <Text style={styles.hint}>
                 {Platform.OS === 'ios' ? t('pro.usbHintTunnelIos') : t('pro.usbHintTunnelAndroid')}
               </Text>
+
+              {!usbActive && androidUsbAlert ? (
+                <View style={styles.usbDevAlertCard} testID="usb-android-dev-warning">
+                  <View style={styles.seedAlertTextWrap}>
+                    <Text style={styles.seedAlertTitle}>{t(androidUsbAlert.titleKey)}</Text>
+                    <Text style={styles.hint}>{t(androidUsbAlert.bodyKey)}</Text>
+                  </View>
+                  <Button
+                    testID="usb-open-dev-settings"
+                    label={t(androidUsbAlert.openSettingsKey)}
+                    variant="secondary"
+                    compact
+                    onPress={() => {
+                      void openUsbDeveloperSettings();
+                    }}
+                  />
+                </View>
+              ) : null}
 
               {seed?.backup === 'slip39' && activeModel.brand === 'ledger' ? (
                 <Text style={styles.warnHint}>{t('device.slip39Ledger')}</Text>
@@ -1160,6 +1230,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.md,
+    padding: space.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.warn,
+    backgroundColor: colors.warnDim,
+  },
+  usbDevAlertCard: {
+    gap: space.sm,
     padding: space.md,
     borderRadius: radius.md,
     borderWidth: 1,

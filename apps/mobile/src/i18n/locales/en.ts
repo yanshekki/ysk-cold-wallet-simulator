@@ -597,7 +597,14 @@ export const en = {
     usbHintTunnelIos:
       'Plug into Mac or Linux via USB. CWS Proxy connects over Apple usbmuxd (port 21326) without Bluetooth.',
     usbHintTunnelAndroid:
-      'Plug into Mac or Linux via USB with USB debugging enabled. CWS Proxy forwards ADB port 21326 automatically.',
+      'Requires Developer Mode and USB debugging on Android. Plug into Mac or Linux via USB and CWS Proxy forwards ADB port 21326 automatically.',
+    usbDevModeAlertTitle: 'Developer Mode Required',
+    usbDevModeAlertBody:
+      'Android Wired USB requires Developer Mode (Developer options) and USB debugging. Open Settings → About phone, tap Build number 7 times to enable Developer Mode, then turn on USB debugging.',
+    usbDebuggingAlertTitle: 'USB Debugging Required',
+    usbDebuggingAlertBody:
+      'Developer Mode is enabled, but USB debugging is turned off. Open Developer options and turn on USB debugging before starting Wired USB.',
+    usbOpenSettings: 'Open Settings',
     usbNativeMissing:
       'Rebuild the native app (npx expo run:ios or run:android) to enable the CwsUsbGadget USB module.',
     usbStartFailed: 'USB emulation could not start.',

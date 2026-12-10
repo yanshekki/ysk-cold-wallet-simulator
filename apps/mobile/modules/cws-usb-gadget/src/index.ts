@@ -6,6 +6,14 @@ export interface UsbCapabilities {
   platform: 'ios' | 'android' | 'web';
   tunnelSupported: boolean;
   transportHint: 'usbmuxd' | 'adb' | 'unsupported';
+  developerOptionsEnabled?: boolean;
+  usbDebuggingEnabled?: boolean;
+}
+
+export interface UsbPrerequisites {
+  platform: 'ios' | 'android' | 'web';
+  developerOptionsEnabled: boolean;
+  usbDebuggingEnabled: boolean;
 }
 
 export interface UsbTunnelServerInfo {
@@ -26,6 +34,8 @@ export interface UsbBinaryDataEvent {
 
 type NativeCwsUsbGadgetModule = {
   probeCapabilities(): Promise<UsbCapabilities>;
+  checkPrerequisites?(): Promise<UsbPrerequisites>;
+  openDeveloperSettings?(): Promise<boolean>;
   startTunnelServer(port: number): Promise<UsbTunnelServerInfo>;
   sendTunnelData(base64: string): Promise<boolean>;
   stopTunnelServer(): Promise<void>;
@@ -44,9 +54,37 @@ export async function probeUsbCapabilities(): Promise<UsbCapabilities> {
       platform: 'web',
       tunnelSupported: false,
       transportHint: 'unsupported',
+      developerOptionsEnabled: true,
+      usbDebuggingEnabled: true,
     };
   }
   return nativeModule.probeCapabilities();
+}
+
+export async function checkUsbPrerequisites(): Promise<UsbPrerequisites> {
+  if (!nativeModule) {
+    return {
+      platform: 'web',
+      developerOptionsEnabled: true,
+      usbDebuggingEnabled: true,
+    };
+  }
+  if (typeof nativeModule.checkPrerequisites === 'function') {
+    return nativeModule.checkPrerequisites();
+  }
+  const caps = await nativeModule.probeCapabilities();
+  return {
+    platform: caps.platform,
+    developerOptionsEnabled: caps.developerOptionsEnabled ?? true,
+    usbDebuggingEnabled: caps.usbDebuggingEnabled ?? true,
+  };
+}
+
+export async function openUsbDeveloperSettings(): Promise<boolean> {
+  if (!nativeModule || typeof nativeModule.openDeveloperSettings !== 'function') {
+    return false;
+  }
+  return nativeModule.openDeveloperSettings();
 }
 
 export async function startUsbTunnelServer(port: number): Promise<UsbTunnelServerInfo> {

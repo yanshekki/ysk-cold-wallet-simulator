@@ -23,8 +23,22 @@ public final class CwsUsbGadgetModule: Module {
       return [
         "platform": "ios",
         "tunnelSupported": true,
-        "transportHint": "usbmuxd"
+        "transportHint": "usbmuxd",
+        "developerOptionsEnabled": true,
+        "usbDebuggingEnabled": true
       ]
+    }
+
+    AsyncFunction("checkPrerequisites") { () -> [String: Any] in
+      return [
+        "platform": "ios",
+        "developerOptionsEnabled": true,
+        "usbDebuggingEnabled": true
+      ]
+    }
+
+    AsyncFunction("openDeveloperSettings") { () -> Bool in
+      return false
     }
 
     AsyncFunction("startTunnelServer") { (port: Int) -> [String: Any] in

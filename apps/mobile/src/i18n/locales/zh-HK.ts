@@ -597,7 +597,14 @@ export const zhHK: MessageTree = {
     usbHintTunnelIos:
       '插上 USB 線至 Mac 或 Linux，CWS Proxy 會經系統內置 usbmuxd（埠 21326）自動連接並掛載虛擬 USB HID，完全免藍牙。',
     usbHintTunnelAndroid:
-      '插上 USB 線並開啟 USB 偵錯，CWS Proxy 會經 ADB（埠 21326）自動橋接並掛載虛擬 USB HID，完全免藍牙。',
+      'Android 有線 USB 須先開啟「開發者模式」及「USB 偵錯」。插上 USB 線後，CWS Proxy 會經 ADB（埠 21326）自動橋接並掛載虛擬 USB HID，完全免藍牙。',
+    usbDevModeAlertTitle: '請先開啟開發者模式',
+    usbDevModeAlertBody:
+      'Android 有線 USB 模擬需要開啟「開發者模式」（開發人員選項）及「USB 偵錯」。請前往系統「設定 → 關於手機」，連續點擊「版本號碼」7 次以啟用開發者模式，然後開啟「USB 偵錯」。',
+    usbDebuggingAlertTitle: '請先開啟 USB 偵錯',
+    usbDebuggingAlertBody:
+      '已啟用開發者模式，但尚未開啟「USB 偵錯」。請前往「開發人員選項」開啟「USB 偵錯」，再啟動有線 USB 模擬。',
+    usbOpenSettings: '前往設定',
     usbNativeMissing:
       '請重新編譯原生應用程式（npx expo run:ios 或 run:android）以啟用 CwsUsbGadget 原生 USB 模組。',
     usbStartFailed: '無法啟動 USB 模擬。',

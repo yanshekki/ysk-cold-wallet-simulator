@@ -598,7 +598,14 @@ export const ja: MessageTree = {
     usbHintTunnelIos:
       'Mac または Linux に USB 接続すると、CWS Proxy が usbmuxd (ポート 21326) 経由で自動接続します（Bluetooth 不要）。',
     usbHintTunnelAndroid:
-      'USB デバッグを有効にして USB 接続すると、CWS Proxy が ADB ポート 21326 を自動転送します。',
+      'Android では「開発者向けオプション（開発者モード）」と「USB デバッグ」の有効化が必要です。USB 接続すると CWS Proxy が ADB ポート 21326 を自動転送します。',
+    usbDevModeAlertTitle: '開発者モードが必要です',
+    usbDevModeAlertBody:
+      'Android の有線 USB モードには「開発者向けオプション（開発者モード）」と「USB デバッグ」が必要です。「設定 → デバイス情報」を開き、「ビルド番号」を 7 回タップして開発者モードを有効にし、「USB デバッグ」をオンにしてください。',
+    usbDebuggingAlertTitle: 'USB デバッグが必要です',
+    usbDebuggingAlertBody:
+      '開発者モードは有効ですが、「USB デバッグ」がオフになっています。「開発者向けオプション」を開き、「USB デバッグ」をオンにしてから有線 USB を開始してください。',
+    usbOpenSettings: '設定を開く',
     usbNativeMissing:
       'CwsUsbGadget モジュールを有効にするにはネイティブビルド (npx expo run:ios / run:android) が必要です。',
     usbStartFailed: 'USB エミュレーションを開始できませんでした。',

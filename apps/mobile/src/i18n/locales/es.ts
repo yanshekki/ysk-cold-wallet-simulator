@@ -598,7 +598,14 @@ export const es: MessageTree = {
     usbHintTunnelIos:
       'Conecte por USB a Mac o Linux. CWS Proxy conecta por usbmuxd (puerto 21326) sin Bluetooth.',
     usbHintTunnelAndroid:
-      'Conecte por USB con depuración USB activa. CWS Proxy redirige el puerto ADB 21326 automáticamente.',
+      'Requiere el Modo de desarrollador y la depuración USB en Android. Conecte por USB a Mac o Linux y CWS Proxy redirigirá el puerto ADB 21326 automáticamente.',
+    usbDevModeAlertTitle: 'Modo de desarrollador requerido',
+    usbDevModeAlertBody:
+      'El modo USB por cable en Android requiere las Opciones para desarrolladores y la depuración USB. Abra Ajustes → Acerca del teléfono, pulse Número de compilación 7 veces para activar el Modo de desarrollador y active Depuración por USB.',
+    usbDebuggingAlertTitle: 'Depuración USB requerida',
+    usbDebuggingAlertBody:
+      'El Modo de desarrollador está activo, pero la depuración USB está desactivada. Abra Opciones para desarrolladores y active Depuración por USB antes de iniciar USB por cable.',
+    usbOpenSettings: 'Abrir ajustes',
     usbNativeMissing:
       'Recompile la app nativa (npx expo run:ios o run:android) para activar CwsUsbGadget.',
     usbStartFailed: 'No se pudo iniciar la emulación USB.',

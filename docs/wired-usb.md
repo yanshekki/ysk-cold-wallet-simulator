@@ -42,8 +42,8 @@ Every frame over `127.0.0.1:21326` begins with a 10-byte header (`"CWSU"` magic 
    npx expo prebuild
    npx expo run:ios       # or npx expo run:android
    ```
-2. On the phone, unlock CWS, choose a test seed, open the **Wired USB** tab on the Device screen, and press **Start Wired USB**.
-3. Plug the phone into the computer with a USB data cable (on Android, enable USB debugging and authorize the host).
+2. On the phone, unlock CWS, choose a test seed, open the **Wired USB** tab on the Device screen, and press **Start Wired USB** (on Android, CWS checks `Settings.Global.DEVELOPMENT_SETTINGS_ENABLED` and `Settings.Global.ADB_ENABLED` first and shows an alert with an **Open Settings** shortcut if Developer Mode or USB debugging is off).
+3. Plug the phone into the computer with a USB data cable (on Android, keep Developer Mode and USB debugging enabled and authorize the host).
 4. Start `CWS Proxy`:
    - **Linux (`uhid`)**: run `cws-proxy` (from `hk.ysk.cws.proxy`) or `yarn proxy`, open `http://127.0.0.1:8788`, press **Start**, and pick `⚡ ... (iOS USB)` or `⚡ ... (Android USB)`.
    - **macOS (`CWS Proxy.app`)**:
@@ -111,8 +111,8 @@ CWS 1.3.0 在完全符合商店審核規範的前提下，結合**手機端原�
    npx expo prebuild
    npx expo run:ios       # 或 npx expo run:android
    ```
-2. 在手機解鎖 CWS、選擇測試種子，於裝置頁切換至 **「USB 有線」** 分頁，並按下 **「啟動有線 USB 模擬」**。
-3. 以具備資料傳輸功能的 USB 線將手機連接至電腦（Android 請先開啟「USB 偵錯」並授權該電腦）。
+2. 在手機解鎖 CWS、選擇測試種子，於裝置頁切換至 **「USB 有線」** 分頁，並按下 **「啟動有線 USB 模擬」**（Android 版本會即時檢查系統「開發者模式」`DEVELOPMENT_SETTINGS_ENABLED` 及「USB 偵錯」`ADB_ENABLED`；若未啟用會彈出提示並提供 **「前往設定」** 捷徑）。
+3. 以具備資料傳輸功能的 USB 線將手機連接至電腦（Android 請保持開啟「開發者模式」與「USB 偵錯」並授權該電腦）。
 4. 啟動 `CWS Proxy`：
    - **Linux（`uhid`）**：執行 `cws-proxy`（來自 `hk.ysk.cws.proxy`）或 `yarn proxy`，開啟 `http://127.0.0.1:8788` 按下 **Start**，並選取 `⚡ ... (iOS USB)` 或 `⚡ ... (Android USB)`。
    - **macOS（`CWS Proxy.app`）**：

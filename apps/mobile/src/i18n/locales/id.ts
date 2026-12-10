@@ -598,7 +598,14 @@ export const id: MessageTree = {
     usbHintTunnelIos:
       'Hubungkan via USB ke Mac atau Linux. CWS Proxy terhubung otomatis lewat usbmuxd (port 21326) tanpa Bluetooth.',
     usbHintTunnelAndroid:
-      'Hubungkan via USB dengan debugging USB aktif. CWS Proxy meneruskan port ADB 21326 secara otomatis.',
+      'Memerlukan Mode Pengembang dan debugging USB di Android. Hubungkan via USB ke Mac atau Linux dan CWS Proxy meneruskan port ADB 21326 secara otomatis.',
+    usbDevModeAlertTitle: 'Mode Pengembang Diperlukan',
+    usbDevModeAlertBody:
+      'Mode USB Kabel di Android memerlukan Mode Pengembang (Opsi pengembang) dan debugging USB. Buka Setelan → Tentang ponsel, ketuk Nomor build 7 kali untuk mengaktifkan Mode Pengembang, lalu aktifkan Debugging USB.',
+    usbDebuggingAlertTitle: 'Debugging USB Diperlukan',
+    usbDebuggingAlertBody:
+      'Mode Pengembang sudah aktif, tetapi debugging USB masih nonaktif. Buka Opsi pengembang dan aktifkan Debugging USB sebelum memulai USB Kabel.',
+    usbOpenSettings: 'Buka Setelan',
     usbNativeMissing:
       'Bangun ulang aplikasi native (npx expo run:ios atau run:android) untuk mengaktifkan modul CwsUsbGadget.',
     usbStartFailed: 'Emulasi USB gagal dimulai.',

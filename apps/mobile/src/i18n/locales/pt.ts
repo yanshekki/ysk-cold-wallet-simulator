@@ -598,7 +598,14 @@ export const pt: MessageTree = {
     usbHintTunnelIos:
       'Ligue por USB ao Mac ou Linux. O CWS Proxy liga-se via usbmuxd (porta 21326) sem Bluetooth.',
     usbHintTunnelAndroid:
-      'Ligue por USB com depuração USB ativa. O CWS Proxy encaminha a porta ADB 21326 automaticamente.',
+      'Requer o Modo de programador e a depuração USB no Android. Ligue por USB ao Mac ou Linux e o CWS Proxy encaminha a porta ADB 21326 automaticamente.',
+    usbDevModeAlertTitle: 'Modo de programador necessário',
+    usbDevModeAlertBody:
+      'O modo USB com fio no Android requer o Modo de programador (Opções do programador) e a depuração USB. Abra Definições → Acerca do telefone, toque 7 vezes em Número da compilação para ativar o Modo de programador e ative a Depuração USB.',
+    usbDebuggingAlertTitle: 'Depuração USB necessária',
+    usbDebuggingAlertBody:
+      'O Modo de programador está ativo, mas a depuração USB está desativada. Abra as Opções do programador e ative a Depuração USB antes de iniciar o USB com fio.',
+    usbOpenSettings: 'Abrir definições',
     usbNativeMissing:
       'Recompile a aplicação nativa (npx expo run:ios ou run:android) para ativar o módulo CwsUsbGadget.',
     usbStartFailed: 'Não foi possível iniciar a emulação USB.',

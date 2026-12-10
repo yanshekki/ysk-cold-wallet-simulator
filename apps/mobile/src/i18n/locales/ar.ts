@@ -598,7 +598,14 @@ export const ar: MessageTree = {
     usbHintTunnelIos:
       'صِل الهاتف عبر USB بنظام Mac أو Linux؛ يتصل CWS Proxy تلقائياً عبر usbmuxd (المنفذ 21326) دون بلوتوث.',
     usbHintTunnelAndroid:
-      'صِل عبر USB مع تفعيل تصحيح USB؛ يقوم CWS Proxy بتحويل منفذ ADB 21326 تلقائياً.',
+      'يتطلب تفعيل وضع المطور وتصحيح أخطاء USB على Android. صِل الهاتف عبر USB بنظام Mac أو Linux ليقوم CWS Proxy بتحويل منفذ ADB 21326 تلقائياً.',
+    usbDevModeAlertTitle: 'وضع المطور مطلوب',
+    usbDevModeAlertBody:
+      'يتطلب وضع USB السلكي على Android تفعيل وضع المطور (خيارات المطور) وتصحيح أخطاء USB. افتح الإعدادات ← حول الهاتف، واضغط على رقم الإصدار 7 مرات لتفعيل وضع المطور، ثم فعّل تصحيح أخطاء USB.',
+    usbDebuggingAlertTitle: 'تصحيح أخطاء USB مطلوب',
+    usbDebuggingAlertBody:
+      'وضع المطور مفعّل، لكن تصحيح أخطاء USB غير مفعّل. افتح خيارات المطور وفعّل تصحيح أخطاء USB قبل بدء وضع USB السلكي.',
+    usbOpenSettings: 'فتح الإعدادات',
     usbNativeMissing:
       'أعد بناء التطبيق الأصلي (npx expo run:ios أو run:android) لتفعيل وحدة CwsUsbGadget.',
     usbStartFailed: 'تعذر بدء محاكاة USB.',

@@ -598,7 +598,14 @@ export const ru: MessageTree = {
     usbHintTunnelIos:
       'Подключите по USB к Mac или Linux. CWS Proxy подключится через usbmuxd (порт 21326) без Bluetooth.',
     usbHintTunnelAndroid:
-      'Подключите по USB с включённой отладкой USB. CWS Proxy автоматически пробросит порт ADB 21326.',
+      'На Android требуются Режим разработчика и отладка по USB. Подключите по USB к Mac или Linux, и CWS Proxy автоматически пробросит порт ADB 21326.',
+    usbDevModeAlertTitle: 'Требуется режим разработчика',
+    usbDevModeAlertBody:
+      'Для проводного USB на Android требуются Режим разработчика («Для разработчиков») и отладка по USB. Откройте Настройки → О телефоне, нажмите на Номер сборки 7 раз, чтобы включить Режим разработчика, затем включите Отладку по USB.',
+    usbDebuggingAlertTitle: 'Требуется отладка по USB',
+    usbDebuggingAlertBody:
+      'Режим разработчика включён, но отладка по USB отключена. Откройте раздел «Для разработчиков» и включите Отладку по USB перед запуском проводного USB.',
+    usbOpenSettings: 'Открыть настройки',
     usbNativeMissing:
       'Пересоберите нативное приложение (npx expo run:ios или run:android), чтобы включить модуль CwsUsbGadget.',
     usbStartFailed: 'Не удалось запустить эмуляцию USB.',

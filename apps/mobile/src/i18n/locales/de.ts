@@ -598,7 +598,14 @@ export const de: MessageTree = {
     usbHintTunnelIos:
       'Per USB mit Mac oder Linux verbinden. CWS Proxy verbindet sich über usbmuxd (Port 21326) ohne Bluetooth.',
     usbHintTunnelAndroid:
-      'Per USB mit aktiviertem USB-Debugging verbinden. CWS Proxy leitet ADB-Port 21326 automatisch weiter.',
+      'Erfordert auf Android den Entwicklermodus und USB-Debugging. Per USB mit Mac oder Linux verbinden — CWS Proxy leitet ADB-Port 21326 automatisch weiter.',
+    usbDevModeAlertTitle: 'Entwicklermodus erforderlich',
+    usbDevModeAlertBody:
+      'Kabel-USB unter Android erfordert den Entwicklermodus (Entwickleroptionen) und USB-Debugging. Öffnen Sie Einstellungen → Über das Telefon, tippen Sie 7-mal auf Build-Nummer, um den Entwicklermodus zu aktivieren, und schalten Sie anschließend USB-Debugging ein.',
+    usbDebuggingAlertTitle: 'USB-Debugging erforderlich',
+    usbDebuggingAlertBody:
+      'Der Entwicklermodus ist aktiviert, aber USB-Debugging ist ausgeschaltet. Öffnen Sie die Entwickleroptionen und aktivieren Sie USB-Debugging, bevor Sie Kabel-USB starten.',
+    usbOpenSettings: 'Einstellungen öffnen',
     usbNativeMissing:
       'Erstellen Sie die native App neu (npx expo run:ios oder run:android), um CwsUsbGadget zu aktivieren.',
     usbStartFailed: 'USB-Emulation konnte nicht gestartet werden.',
