@@ -51,9 +51,11 @@ struct WebView: NSViewRepresentable {
     view.wantsLayer = true
     view.layer?.isOpaque = true
     view.underPageBackgroundColor = NSColor(red: 7 / 255, green: 8 / 255, blue: 10 / 255, alpha: 1)
+    #if DEBUG
     if #available(macOS 13.3, *) {
       view.isInspectable = true
     }
+    #endif
     view.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData))
     return view
   }

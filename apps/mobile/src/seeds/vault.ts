@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import type { SeedSlot } from '@cws/contracts';
+import { hexToBytes, type SeedSlot } from '@cws/contracts';
 import {
   base64ToBytes,
   bytesToBase64,
@@ -40,7 +40,13 @@ type VaultPinMeta = {
   saltB64: string;
   verifierHex: string;
   iterations: number;
+  failedAttempts?: number;
+  lockedUntil?: number;
 };
+
+const PIN_MAX_UNLOCKED_ATTEMPTS = 5;
+const PIN_LOCK_BASE_MS = 30_000;
+const PIN_LOCK_CAP_MS = 15 * 60_000;
 
 const utf8 = new TextEncoder();
 const utf8Decoder = new TextDecoder();
@@ -702,16 +708,61 @@ export async function deleteSlot(id: string): Promise<void> {
 
 // --- Custom Vault PIN (App-Level Second Factor) ---
 
+function pinLockMs(failedAttempts: number): number {
+  if (failedAttempts < PIN_MAX_UNLOCKED_ATTEMPTS) {
+    return 0;
+  }
+  const shift = failedAttempts - PIN_MAX_UNLOCKED_ATTEMPTS;
+  return Math.min(PIN_LOCK_CAP_MS, PIN_LOCK_BASE_MS * 2 ** shift);
+}
+
+function parsePinMeta(raw: string): VaultPinMeta | null {
+  try {
+    const parsed = JSON.parse(raw) as VaultPinMeta;
+    if (!parsed || typeof parsed.saltB64 !== 'string' || typeof parsed.verifierHex !== 'string') {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+async function writePinMetaRaw(meta: VaultPinMeta): Promise<void> {
+  const value = JSON.stringify(meta);
+  const opts = secretWriteOptions();
+  try {
+    await SecureStore.setItemAsync(PIN_META_KEY, value, opts);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const cancelled = /cancel|dismiss|user_cancel|authentication canceled/i.test(msg);
+    if (!cancelled && 'requireAuthentication' in opts && opts.requireAuthentication) {
+      await SecureStore.setItemAsync(PIN_META_KEY, value, BASE_OPTIONS);
+      return;
+    }
+    throw err;
+  }
+}
+
 async function readPinMeta(): Promise<VaultPinMeta | null> {
   if (Platform.OS === 'web') {
     return null;
+  }
+  const opts = secretWriteOptions();
+  try {
+    const raw = await SecureStore.getItemAsync(PIN_META_KEY, opts);
+    if (raw) {
+      return parsePinMeta(raw);
+    }
+  } catch {
+    // An item saved before requireAuthentication still reads without the flag.
   }
   try {
     const raw = await SecureStore.getItemAsync(PIN_META_KEY, BASE_OPTIONS);
     if (!raw) {
       return null;
     }
-    return JSON.parse(raw) as VaultPinMeta;
+    return parsePinMeta(raw);
   } catch {
     return null;
   }
@@ -725,18 +776,61 @@ export function isVaultPinUnlocked(): boolean {
   return unlockedPinKey32 !== null;
 }
 
+async function recordPinFailure(meta: VaultPinMeta): Promise<void> {
+  const failedAttempts = (meta.failedAttempts ?? 0) + 1;
+  const lockMs = pinLockMs(failedAttempts);
+  const next: VaultPinMeta = {
+    ...meta,
+    failedAttempts,
+    lockedUntil: lockMs > 0 ? Date.now() + lockMs : 0,
+  };
+  try {
+    await writePinMetaRaw(next);
+  } catch {
+    // A failed attempt still counts in this process even if the write misses.
+  }
+}
+
+async function clearPinFailures(meta: VaultPinMeta): Promise<void> {
+  if (!meta.failedAttempts && !meta.lockedUntil) {
+    return;
+  }
+  try {
+    await writePinMetaRaw({ ...meta, failedAttempts: 0, lockedUntil: 0 });
+  } catch {
+    // Unlock already succeeded in RAM.
+  }
+}
+
 export async function unlockVaultPin(pin: string): Promise<boolean> {
   const meta = await readPinMeta();
   if (!meta) {
     return true;
   }
+  if ((meta.lockedUntil ?? 0) > Date.now()) {
+    throw new Error('errors.vaultPinLocked');
+  }
   const salt = base64ToBytes(meta.saltB64);
   try {
     const { key32, verifierHex } = deriveVaultPinKey(pin, salt, meta.iterations);
-    if (verifierHex !== meta.verifierHex) {
+    let expected: Uint8Array;
+    let actual: Uint8Array;
+    try {
+      expected = hexToBytes(meta.verifierHex);
+      actual = hexToBytes(verifierHex);
+    } catch {
       key32.fill(0);
       return false;
     }
+    const ok = constantTimeEqual(actual, expected);
+    actual.fill(0);
+    expected.fill(0);
+    if (!ok) {
+      key32.fill(0);
+      await recordPinFailure(meta);
+      return false;
+    }
+    await clearPinFailures(meta);
     if (unlockedPinKey32) {
       unlockedPinKey32.fill(0);
     }
@@ -855,7 +949,7 @@ async function rekeyAllSlotsAtomically(
       }
 
       if (nextPinMeta) {
-        await SecureStore.setItemAsync(PIN_META_KEY, JSON.stringify(nextPinMeta), BASE_OPTIONS);
+        await writePinMetaRaw(nextPinMeta);
       } else {
         await SecureStore.deleteItemAsync(PIN_META_KEY, BASE_OPTIONS);
       }
@@ -932,6 +1026,8 @@ export async function setVaultPin(newPin: string, currentPin?: string): Promise<
     saltB64: bytesToBase64(salt16),
     verifierHex,
     iterations,
+    failedAttempts: 0,
+    lockedUntil: 0,
   };
   salt16.fill(0);
 

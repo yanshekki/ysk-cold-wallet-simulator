@@ -1,5 +1,6 @@
 import { createBleTarget, readBleLock, type BleTarget } from './bleLock';
 import { createHidHolder, runProxy, type HidHolder, type ProxyIo, type ProxyOptions } from './daemon';
+import { bleSelectIdAllowed } from './origin';
 import type { Brand } from '@cws/contracts';
 import { labCatalogFor, type LabCatalog, type LabDraftInput, type LabHandle } from './lab';
 import type { LogFn } from './log';
@@ -11,6 +12,7 @@ export type RuntimeOptions = Omit<ProxyOptions, 'status' | 'bleTarget'> & {
   /** Wait for an explicit phone, then keep the connection on that peripheral. */
   picker?: boolean;
   bleLockFile?: string;
+  bookmarkIds?: () => readonly string[];
 };
 
 export type RuntimeReconfigure = {
@@ -200,8 +202,20 @@ export function createRuntime(
       if (!trimmed) {
         throw new Error('device id required');
       }
-      const row = bus.snapshot().nearby.find((item) => item.id === trimmed);
+      const snap = bus.snapshot();
       const current = requireTarget().snapshot().lock;
+      const bookmarkIds = liveOptions.bookmarkIds?.() ?? [];
+      if (
+        !bleSelectIdAllowed(
+          trimmed,
+          snap.nearby.map((item) => item.id),
+          current?.id ?? snap.targetId,
+          bookmarkIds,
+        )
+      ) {
+        throw new Error('device is not nearby or bookmarked');
+      }
+      const row = snap.nearby.find((item) => item.id === trimmed);
       requireTarget().select({
         id: trimmed,
         name: row?.name || (current?.id === trimmed ? current.name : trimmed),

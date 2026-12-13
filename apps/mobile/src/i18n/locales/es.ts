@@ -522,6 +522,7 @@ export const es: MessageTree = {
     qrPsbtMismatch: 'Esta semilla no puede firmar esa transacción de Bitcoin.',
     qrCameraDenied: 'Permiso de cámara denegado.',
     vaultPinInvalid: 'PIN de bóveda incorrecto.',
+    vaultPinLocked: 'Demasiados intentos de PIN de bóveda. Inténtelo más tarde.',
     vaultCorrupted: 'No se pudo descifrar el elemento.',
     vaultKekMissing: 'Clave maestra de bóveda no disponible.',
     vaultKeystoreBusy: 'El almacén de claves está ocupado temporalmente. Desbloquee la pantalla y reintente.',

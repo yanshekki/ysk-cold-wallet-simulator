@@ -4,6 +4,7 @@ import type { SigningDetail } from './signingPreview';
 export type SigningKind =
   | 'sign'
   | 'address'
+  | 'xpub'
   | 'verify'
   | 'allow-manager'
   | 'pairing'
@@ -25,12 +26,13 @@ export interface SigningRequest {
 }
 
 export function signingNeedsPassphrase(kind: SigningKind): boolean {
-  return kind === 'sign' || kind === 'address' || kind === 'export-seed';
+  return kind === 'sign' || kind === 'address' || kind === 'xpub' || kind === 'export-seed';
 }
 
 export function signingHoldLabel(kind: SigningKind): string {
   switch (kind) {
     case 'address':
+    case 'xpub':
       return 'signing.holdExport';
     case 'verify':
       return 'signing.holdVerify';

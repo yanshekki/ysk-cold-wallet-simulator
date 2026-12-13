@@ -522,6 +522,7 @@ export const de: MessageTree = {
     qrPsbtMismatch: 'Dieser Seed kann diese Bitcoin-Transaktion nicht signieren.',
     qrCameraDenied: 'Kamerazugriff verweigert.',
     vaultPinInvalid: 'Falsche Tresor-PIN.',
+    vaultPinLocked: 'Zu viele falsche Tresor-PIN-Versuche. Bitte später erneut versuchen.',
     vaultCorrupted: 'Tresoreintrag konnte nicht entschlüsselt werden.',
     vaultKekMissing: 'Tresor-Verschlüsselungsschlüssel nicht verfügbar.',
     vaultKeystoreBusy: 'System-Keystore vorübergehend ausgelastet. Bitte Bildschirm entsperren und erneut versuchen.',

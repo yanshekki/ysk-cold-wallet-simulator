@@ -521,6 +521,7 @@ export const zhHK: MessageTree = {
     qrPsbtMismatch: '此種子無法簽署該 Bitcoin 交易。',
     qrCameraDenied: '相機權限已被拒絕。',
     vaultPinInvalid: '保險庫 PIN 不正確。',
+    vaultPinLocked: '保險庫 PIN 錯誤次數過多，請稍後再試。',
     vaultCorrupted: '無法解密保險庫項目。',
     vaultKekMissing: '無法讀取保險庫主加密金鑰。',
     vaultKeystoreBusy: '系統金鑰庫暫時繁忙，請確認螢幕已解鎖後重試。',

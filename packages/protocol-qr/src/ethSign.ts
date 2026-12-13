@@ -1,3 +1,4 @@
+import { hexToBytes as contractHexToBytes } from '@cws/contracts';
 import { secp256k1 } from '@noble/curves/secp256k1';
 import { ripemd160 } from '@noble/hashes/ripemd160';
 import { sha256 } from '@noble/hashes/sha2';
@@ -92,15 +93,11 @@ function ethAddress(publicKeyUncompressed: Uint8Array): string {
 }
 
 function hexToBytes(hex: string): Uint8Array {
-  const clean = hex.replace(/^0x/i, '');
-  if (clean.length % 2 !== 0) {
+  try {
+    return contractHexToBytes(hex);
+  } catch {
     throw new Error('errors.qrBadUr');
   }
-  const out = new Uint8Array(clean.length / 2);
-  for (let index = 0; index < out.length; index += 1) {
-    out[index] = Number.parseInt(clean.slice(index * 2, index * 2 + 2), 16);
-  }
-  return out;
 }
 
 function addressBytes(value: string | Uint8Array): Uint8Array {

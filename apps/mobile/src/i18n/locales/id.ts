@@ -522,6 +522,7 @@ export const id: MessageTree = {
     qrPsbtMismatch: 'Benih ini tidak dapat menandatangani transaksi Bitcoin itu.',
     qrCameraDenied: 'Izin kamera ditolak.',
     vaultPinInvalid: 'PIN Brankas salah.',
+    vaultPinLocked: 'Terlalu banyak percobaan PIN Brankas. Coba lagi nanti.',
     vaultCorrupted: 'Item brankas gagal didekripsi.',
     vaultKekMissing: 'Kunci enkripsi brankas tidak tersedia.',
     vaultKeystoreBusy: 'Keystore sistem sedang sibuk. Buka kunci layar lalu coba lagi.',

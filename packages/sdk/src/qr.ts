@@ -130,6 +130,8 @@ export function psbtToSigningRequest(preview: BtcPsbtPreview): SigningRequest {
     rawPayload: preview.psbt,
     detail: describeBtcPsbt({
       path: preview.path,
+      paths: preview.paths,
+      sighash: preview.sighash,
       outputs: preview.outputs,
       feeSats: preview.feeSats,
     }),

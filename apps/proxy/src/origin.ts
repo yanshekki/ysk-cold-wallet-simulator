@@ -9,6 +9,55 @@ function hostnameOfHost(host: string): string {
   return value.split(':')[0] ?? '';
 }
 
+export function loopbackTcpHost(host: string): boolean {
+  return LOOPBACK.has(host.replace(/^\[|\]$/g, '').trim().toLowerCase());
+}
+
+export function parseUsbTcpTarget(
+  targetId: string,
+  defaultPort = 21326,
+): { host: string; port: number } | null {
+  if (!targetId.startsWith('usb:tcp:')) {
+    return null;
+  }
+  const rest = targetId.slice('usb:tcp:'.length).trim();
+  if (!rest) {
+    return { host: '127.0.0.1', port: defaultPort };
+  }
+  const idx = rest.lastIndexOf(':');
+  const host = idx > 0 ? rest.slice(0, idx) : rest;
+  const port = idx > 0 ? Number(rest.slice(idx + 1)) : defaultPort;
+  if (!host || !Number.isInteger(port) || port <= 0 || port > 65535) {
+    return null;
+  }
+  return { host, port };
+}
+
+export function usbTcpTargetAllowed(targetId: string, defaultPort = 21326): boolean {
+  const parsed = parseUsbTcpTarget(targetId, defaultPort);
+  return parsed !== null && loopbackTcpHost(parsed.host);
+}
+
+export function bleSelectIdAllowed(
+  id: string,
+  nearbyIds: readonly string[],
+  lockId: string | null | undefined,
+  bookmarkIds: readonly string[],
+): boolean {
+  return nearbyIds.includes(id) || lockId === id || bookmarkIds.includes(id);
+}
+
+export function sanitizeOpenAppName(name: string): string | null {
+  const trimmed = name.trim();
+  if (!trimmed || trimmed.length > 32) {
+    return null;
+  }
+  if (!/^[\x20-\x7E]+$/.test(trimmed)) {
+    return null;
+  }
+  return trimmed;
+}
+
 export function loopbackHost(host: string | undefined): boolean {
   if (!host) {
     return false;

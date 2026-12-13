@@ -521,6 +521,7 @@ export const en = {
     qrPsbtMismatch: 'This seed cannot sign that Bitcoin transaction.',
     qrCameraDenied: 'Camera permission was denied.',
     vaultPinInvalid: 'Incorrect Vault PIN.',
+    vaultPinLocked: 'Too many incorrect Vault PIN attempts. Try again later.',
     vaultCorrupted: 'Vault item could not be decrypted.',
     vaultKekMissing: 'Vault encryption key is unavailable.',
     vaultKeystoreBusy: 'System keystore is temporarily busy. Ensure the screen is unlocked and retry.',

@@ -28,8 +28,8 @@ final class NodeProcess {
     guard FileManager.default.fileExists(atPath: main.path) else {
       throw HidError.listenFailed("bundled proxy missing at \(main.path)")
     }
-    guard let node = resolveNode(in: resources) else {
-      throw HidError.listenFailed("node binary not found (bundled or /opt/homebrew/bin/node)")
+    guard let node = resolveBundledNode(in: resources) else {
+      throw HidError.listenFailed("bundled node binary missing")
     }
 
     let child = Process()
@@ -202,13 +202,11 @@ final class NodeProcess {
     return canBindLoopback(port: 0) ?? preferred
   }
 
-  private func resolveNode(in resources: URL) -> URL? {
+  private func resolveBundledNode(in resources: URL) -> URL? {
     let bundled = resources.appendingPathComponent("node")
-    let candidates = [
-      bundled,
-      URL(fileURLWithPath: "/opt/homebrew/bin/node"),
-      URL(fileURLWithPath: "/usr/local/bin/node"),
-    ]
-    return candidates.first { FileManager.default.isExecutableFile(atPath: $0.path) }
+    guard FileManager.default.isExecutableFile(atPath: bundled.path) else {
+      return nil
+    }
+    return bundled
   }
 }

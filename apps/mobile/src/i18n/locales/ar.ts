@@ -522,6 +522,7 @@ export const ar: MessageTree = {
     qrPsbtMismatch: 'هذه البذرة لا يمكنها توقيع معاملة Bitcoin تلك.',
     qrCameraDenied: 'رُفض إذن الكاميرا.',
     vaultPinInvalid: 'رمز PIN للخزنة غير صحيح.',
+    vaultPinLocked: 'محاولات رمز PIN للخزنة كثيرة جدًا. حاول لاحقًا.',
     vaultCorrupted: 'تعذر فك تشفير عنصر الخزنة.',
     vaultKekMissing: 'مفتاح تشفير الخزنة غير متاح.',
     vaultKeystoreBusy: 'مخزن مفاتيح النظام مشغول مؤقتاً. يرجى فتح قفل الشاشة والمحاولة مجدداً.',

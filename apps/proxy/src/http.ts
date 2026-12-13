@@ -5,8 +5,15 @@ import { fileURLToPath } from 'node:url';
 import type { Brand } from '@cws/contracts';
 import { collectDiagnostics, type ProxyDiagnostics } from './diagnostics';
 import { parseLabBrand, type LabCatalog, type LabDraftInput } from './lab';
-import { loopbackHost, mutationAllowed } from './origin';
+import {
+  bleSelectIdAllowed,
+  loopbackHost,
+  mutationAllowed,
+  sanitizeOpenAppName,
+  usbTcpTargetAllowed,
+} from './origin';
 import type { PairingGate } from './pairing';
+import { redactSecrets } from './status';
 import {
   defaultProxySettings,
   type ProxySettings,
@@ -21,6 +28,9 @@ const MIME: Record<string, string> = {
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
 };
+
+const UI_CSP = "frame-ancestors 'none'; default-src 'self'; connect-src 'self'";
+const MAX_SSE_CLIENTS = 8;
 
 const FILES: Record<string, string> = {
   '/': 'index.html',
@@ -118,6 +128,7 @@ export function startUiServer(opts: {
       res.end('forbidden');
       return;
     }
+    setUiSecurityHeaders(res);
     if (
       method === 'POST' &&
       !mutationAllowed({
@@ -136,6 +147,11 @@ export function startUiServer(opts: {
       return;
     }
     if (method === 'GET' && url.pathname === '/events') {
+      if (clients.size >= MAX_SSE_CLIENTS) {
+        res.statusCode = 503;
+        res.end('too many event clients');
+        return;
+      }
       writeSse(res, opts.bus, clients);
       return;
     }
@@ -197,6 +213,7 @@ export function startUiServer(opts: {
       return;
     }
     if (method === 'POST' && url.pathname === '/settings/reset') {
+      drainBody(req);
       const updated = opts.commands.resetSettings
         ? opts.commands.resetSettings()
         : defaultProxySettings();
@@ -221,6 +238,10 @@ export function startUiServer(opts: {
           const id = typeof parsed.id === 'string' ? parsed.id.trim() : '';
           if (!id) {
             json(res, 400, { ok: false, error: 'device id required' });
+            return;
+          }
+          if (id.startsWith('usb:tcp:') && !usbTcpTargetAllowed(id)) {
+            json(res, 400, { ok: false, error: 'usb tcp host must be loopback' });
             return;
           }
           const action = parsed.action === 'delete' ? 'delete' : 'save';
@@ -270,7 +291,7 @@ export function startUiServer(opts: {
           }
           try {
             const result = await opts.commands.runLab(actionId, draft);
-            json(res, 200, { ok: true, result });
+            json(res, 200, { ok: true, result: redactSecrets(result) });
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             json(res, 409, { ok: false, error: message });
@@ -304,7 +325,7 @@ export function startUiServer(opts: {
           }
           try {
             const result = await opts.commands.runRawApdu(hex);
-            json(res, 200, { ok: true, result });
+            json(res, 200, { ok: true, result: redactSecrets(result) });
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             json(res, 409, { ok: false, error: message });
@@ -332,6 +353,23 @@ export function startUiServer(opts: {
             json(res, 400, { ok: false, error: 'device id required' });
             return;
           }
+          if (id.startsWith('usb:tcp:') && !usbTcpTargetAllowed(id)) {
+            json(res, 400, { ok: false, error: 'usb tcp host must be loopback' });
+            return;
+          }
+          const snap = opts.bus.snapshot();
+          const bookmarks = (opts.commands.getSettings?.().bookmarks ?? []).map((item) => item.id);
+          if (
+            !bleSelectIdAllowed(
+              id,
+              snap.nearby.map((item) => item.id),
+              snap.targetId,
+              bookmarks,
+            )
+          ) {
+            json(res, 400, { ok: false, error: 'device is not nearby or bookmarked' });
+            return;
+          }
           try {
             opts.commands.selectBle(id);
             json(res, 200, { ok: true, id });
@@ -348,6 +386,7 @@ export function startUiServer(opts: {
       return;
     }
     if (method === 'POST' && url.pathname === '/ble/unlock') {
+      drainBody(req);
       try {
         opts.commands.unlockBle();
         json(res, 200, { ok: true, locked: false });
@@ -358,6 +397,7 @@ export function startUiServer(opts: {
       return;
     }
     if (method === 'POST' && url.pathname === '/ble/rescan') {
+      drainBody(req);
       try {
         opts.commands.rescanBle();
         json(res, 200, { ok: true });
@@ -368,6 +408,7 @@ export function startUiServer(opts: {
       return;
     }
     if (method === 'POST' && url.pathname === '/start') {
+      drainBody(req);
       opts.commands.start();
       json(res, 200, { ok: true, running: true });
       return;
@@ -377,7 +418,8 @@ export function startUiServer(opts: {
         .then((body) => {
           try {
             const parsed = body ? (JSON.parse(body) as { name?: unknown }) : {};
-            const name = typeof parsed.name === 'string' ? parsed.name.trim() : '';
+            const raw = typeof parsed.name === 'string' ? parsed.name : '';
+            const name = sanitizeOpenAppName(raw);
             if (!name) {
               json(res, 400, { ok: false, error: 'name required' });
               return;
@@ -397,11 +439,13 @@ export function startUiServer(opts: {
       return;
     }
     if (method === 'POST' && url.pathname === '/stop') {
+      drainBody(req);
       opts.commands.stop();
       json(res, 200, { ok: true, running: false });
       return;
     }
     if (method === 'POST' && url.pathname === '/logs/clear') {
+      drainBody(req);
       opts.bus.clearLogs();
       json(res, 200, { ok: true });
       return;
@@ -422,7 +466,10 @@ export function startUiServer(opts: {
             json(res, 400, { ok: false, error: 'pairing code must be 6 digits' });
             return;
           }
-          opts.pairing.submit(digits);
+          if (!opts.pairing.isWaiting() || !opts.pairing.submit(digits)) {
+            json(res, 409, { ok: false, error: 'pairing is not pending' });
+            return;
+          }
           json(res, 200, { ok: true });
         })
         .catch((error) => {
@@ -488,6 +535,10 @@ function writeSse(
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache, no-transform',
     Connection: 'keep-alive',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy': UI_CSP,
   });
   res.write('\n');
   clients.add(res);
@@ -508,9 +559,24 @@ function writeSse(
 
 function json(res: http.ServerResponse, status: number, body: unknown): void {
   res.statusCode = status;
+  setUiSecurityHeaders(res);
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
   res.end(JSON.stringify(body));
+}
+
+function drainBody(req: http.IncomingMessage): void {
+  req.resume();
+}
+
+function setUiSecurityHeaders(res: http.ServerResponse): void {
+  if (res.headersSent) {
+    return;
+  }
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Content-Security-Policy', UI_CSP);
 }
 
 const MAX_UI_BODY_BYTES = 262_144;

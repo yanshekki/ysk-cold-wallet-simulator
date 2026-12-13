@@ -848,7 +848,7 @@ export class OneKeyV1ProtocolHandler implements ProtocolHandler {
       if (this.confirmSilentPublic) {
         const ok = await this.confirmation.confirm({
           brand: 'onekey',
-          kind: 'address',
+          kind: 'xpub',
           title: 'Export Bitcoin xpub',
           path,
           message: `Export Bitcoin xpub\n${path}`,
@@ -1426,6 +1426,9 @@ function pendingKind(pending: PendingAction): SigningRequest['kind'] {
   }
   if (pending.kind === 'verify') {
     return 'verify';
+  }
+  if (pending.kind === 'btc-pubkey' || pending.kind === 'eth-pubkey') {
+    return 'xpub';
   }
   return 'address';
 }

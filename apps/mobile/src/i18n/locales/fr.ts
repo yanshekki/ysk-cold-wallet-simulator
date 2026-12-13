@@ -522,6 +522,7 @@ export const fr: MessageTree = {
     qrPsbtMismatch: 'Cette graine ne peut pas signer cette transaction Bitcoin.',
     qrCameraDenied: 'Accès à la caméra refusé.',
     vaultPinInvalid: 'Code PIN du coffre incorrect.',
+    vaultPinLocked: 'Trop de tentatives de PIN du coffre. Réessayez plus tard.',
     vaultCorrupted: 'Impossible de déchiffrer l’élément.',
     vaultKekMissing: 'Clé de chiffrement du coffre indisponible.',
     vaultKeystoreBusy: 'Trousseau système temporairement occupé. Déverrouillez l’écran et réessayez.',

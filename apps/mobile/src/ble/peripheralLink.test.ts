@@ -192,7 +192,7 @@ describe('Ledger TAG_MTU stay-up policy', () => {
     });
     expect(notifies).toEqual([TAG_MTU_NOTIFY]);
     await vi.advanceTimersByTimeAsync(ANDROID_READVERTISE_DELAY_MS);
-    expect(advertising).toHaveLength(1);
+    expect(advertising).toHaveLength(0);
 
     const reconnect = link.onWriteRequest({
       value: TAG_MTU_WRITE,
@@ -236,7 +236,7 @@ describe('Ledger TAG_MTU stay-up policy', () => {
     expect(link.writeEpoch).toBe(1);
   });
 
-  it('restarts Android advertising after subscribe without tearing the GATT server down', async () => {
+  it('does not re-advertise Android while a central is subscribed', async () => {
     const { link, ble, advertising } = openLink('android');
     link.onSubscribed({
       characteristicUUID: nanoX.notifyCharUUID,
@@ -244,9 +244,34 @@ describe('Ledger TAG_MTU stay-up policy', () => {
     });
     expect(advertising).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(ANDROID_READVERTISE_DELAY_MS);
-    expect(advertising).toEqual([{ serviceUUIDs: [nanoX.serviceUUID], localName: 'Nano X' }]);
+    expect(advertising).toHaveLength(0);
     expect(ble.setServices).not.toHaveBeenCalled();
     expect(ble.closeGattServer).not.toHaveBeenCalled();
+  });
+
+  it('keeps the first subscribed central exclusive', async () => {
+    const { link, connected } = openLink('android');
+    link.onSubscribed({
+      characteristicUUID: nanoX.notifyCharUUID,
+      centralId: 'chrome',
+    });
+    link.onSubscribed({
+      characteristicUUID: nanoX.notifyCharUUID,
+      centralId: 'other',
+    });
+    expect(connected).toEqual(['chrome']);
+    await link.onWriteRequest({
+      value: TAG_MTU_WRITE,
+      characteristicUUID: nanoX.writeCharUUID,
+      centralId: 'chrome',
+    });
+    expect(bleSignHostGate.currentCentral()).toBe('chrome');
+    await link.onWriteRequest({
+      value: TAG_MTU_WRITE,
+      characteristicUUID: nanoX.writeCharUUID,
+      centralId: 'other',
+    });
+    expect(bleSignHostGate.currentCentral()).toBe('chrome');
   });
 
   it('restarts Android advertising after unsubscribe without setServices', async () => {
@@ -262,14 +287,15 @@ describe('Ledger TAG_MTU stay-up policy', () => {
     });
     await vi.advanceTimersByTimeAsync(ANDROID_READVERTISE_DELAY_MS);
     expect(disconnected()).toBe(1);
-    expect(advertising).toHaveLength(2);
+    expect(advertising).toHaveLength(1);
     expect(ble.setServices).not.toHaveBeenCalled();
     expect(ble.closeGattServer).not.toHaveBeenCalled();
   });
 
   it('does not restart iOS advertising on subscribe so CoreBluetooth stays up', async () => {
     expect(shouldRestartAdvertising('ios', 'subscribe')).toBe(false);
-    expect(shouldRestartAdvertising('android', 'subscribe')).toBe(true);
+    expect(shouldRestartAdvertising('android', 'subscribe')).toBe(false);
+    expect(shouldRestartAdvertising('android', 'unsubscribe')).toBe(true);
     const { link, advertising, connected } = openLink('ios');
     link.onSubscribed({
       characteristicUUID: nanoX.notifyCharUUID,

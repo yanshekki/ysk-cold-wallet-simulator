@@ -20,6 +20,7 @@ import {
   p2wpkhScriptCode,
   parsePsbt,
   previewCryptoPsbt,
+  previewPsbt,
   scriptToAddress,
   signCryptoPsbt,
   signPsbtBytes,
@@ -238,5 +239,42 @@ describe('crypto-psbt', () => {
     );
     expect(tapSigned.preview.path).toBe("m/86'/0'/0'/0/0");
     expect(parsePsbt(tapSigned.psbt).inputMaps[0]!.has('13')).toBe(true);
+  });
+
+  it('rejects SIGHASH_NONE and SIGHASH_SINGLE and shows ALL on the preview', () => {
+    const { seed, pub, fingerprint } = foundationKey();
+    const none = buildP2wpkhPsbt({
+      amount: 100_000n,
+      pubkey: pub,
+      fingerprint,
+      pathIndexes: PATH_INDEXES,
+      outputScript: p2wpkhScript(pub),
+      outputAmount: 99_000n,
+      sighash: 0x02,
+    });
+    expect(() => previewPsbt(seed, none)).toThrow('errors.qrUnsupported');
+    const single = buildP2wpkhPsbt({
+      amount: 100_000n,
+      pubkey: pub,
+      fingerprint,
+      pathIndexes: PATH_INDEXES,
+      outputScript: p2wpkhScript(pub),
+      outputAmount: 99_000n,
+      sighash: 0x03,
+    });
+    expect(() => previewPsbt(seed, single)).toThrow('errors.qrUnsupported');
+    const anyone = buildP2wpkhPsbt({
+      amount: 100_000n,
+      pubkey: pub,
+      fingerprint,
+      pathIndexes: PATH_INDEXES,
+      outputScript: p2wpkhScript(pub),
+      outputAmount: 99_000n,
+      sighash: 0x81,
+    });
+    expect(() => previewPsbt(seed, anyone)).toThrow('errors.qrUnsupported');
+    const preview = previewPsbt(seed, unsignedPsbt());
+    expect(preview.paths).toEqual([PATH]);
+    expect(preview.sighash).toBe(0x01);
   });
 });

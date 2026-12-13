@@ -150,18 +150,31 @@ class CwsUsbGadgetModule : Module() {
         break
       }
 
+      if (!accepted.inetAddress.isLoopbackAddress) {
+        try {
+          accepted.close()
+        } catch (_: Throwable) {}
+        continue
+      }
+
       try {
         accepted.tcpNoDelay = true
       } catch (_: Throwable) {}
 
-      val prev = synchronized(lock) {
-        val old = clientSocket
-        clientSocket = accepted
-        old
+      val busy = synchronized(lock) {
+        if (clientSocket != null) {
+          true
+        } else {
+          clientSocket = accepted
+          false
+        }
       }
-      try {
-        prev?.close()
-      } catch (_: Throwable) {}
+      if (busy) {
+        try {
+          accepted.close()
+        } catch (_: Throwable) {}
+        continue
+      }
 
       sendEvent(
         "onClientStateChanged",

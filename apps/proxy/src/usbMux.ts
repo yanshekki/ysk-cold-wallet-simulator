@@ -16,6 +16,7 @@ import {
   type UsbHelloPayload,
 } from '@cws/contracts';
 import type { ScanHit } from './match';
+import { loopbackTcpHost, parseUsbTcpTarget } from './origin';
 
 const execFileAsync = promisify(execFile);
 
@@ -257,6 +258,33 @@ function resolveAdbBinary(): string | null {
   return 'adb';
 }
 
+/** Keep only ADB rows that `adb devices -l` marks as a USB transport. */
+export function parseAdbUsbSerials(stdout: string): string[] {
+  const serials: string[] = [];
+  for (const rawLine of stdout.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('List of devices') || line.startsWith('*')) {
+      continue;
+    }
+    const parts = line.split(/\s+/);
+    if (parts.length < 2 || parts[1] !== 'device') {
+      continue;
+    }
+    if (!/\busb:/.test(line)) {
+      continue;
+    }
+    serials.push(parts[0]!);
+  }
+  return serials;
+}
+
+export function matchUsbmuxdSerial<T extends { serialNumber: string }>(
+  devices: readonly T[],
+  serial: string,
+): T | undefined {
+  return devices.find((device) => device.serialNumber === serial);
+}
+
 export async function listAdbUsbSerials(timeoutMs = 800): Promise<string[]> {
   if (isMacAppSandboxed()) {
     return [];
@@ -266,19 +294,8 @@ export async function listAdbUsbSerials(timeoutMs = 800): Promise<string[]> {
     return [];
   }
   try {
-    const { stdout } = await execFileAsync(adb, ['devices'], { timeout: timeoutMs });
-    const serials: string[] = [];
-    for (const rawLine of stdout.split(/\r?\n/)) {
-      const line = rawLine.trim();
-      if (!line || line.startsWith('List of devices') || line.startsWith('*')) {
-        continue;
-      }
-      const parts = line.split(/\s+/);
-      if (parts.length >= 2 && parts[1] === 'device') {
-        serials.push(parts[0]!);
-      }
-    }
-    return serials;
+    const { stdout } = await execFileAsync(adb, ['devices', '-l'], { timeout: timeoutMs });
+    return parseAdbUsbSerials(stdout);
   } catch {
     return [];
   }
@@ -471,6 +488,9 @@ export async function probeAllUsbPhones(port = CWS_USB_PORT): Promise<ScanHit[]>
     const [hostPart, portPart] = probeTcpTarget.split(':');
     const tcpHost = hostPart || '127.0.0.1';
     const tcpPort = Number(portPart) || port;
+    if (!loopbackTcpHost(tcpHost)) {
+      return hits;
+    }
     try {
       const raw = await connectLocalTcp(tcpHost, tcpPort, 300);
       const { stream, hello } = await readHelloFromStream(raw, 450);
@@ -488,35 +508,43 @@ export async function probeAllUsbPhones(port = CWS_USB_PORT): Promise<ScanHit[]>
   return hits;
 }
 
-export async function openUsbTargetStream(
+export async function connectUsbTargetSocket(
   targetId: string,
   port = CWS_USB_PORT,
-): Promise<{ stream: OpenedUsbStream; hello: UsbHelloPayload }> {
+): Promise<OpenedUsbStream> {
   if (targetId.startsWith('usb:ios:')) {
     const serial = targetId.slice('usb:ios:'.length);
     const devices = await listUsbmuxdDevices(900);
-    const match = devices.find((d) => d.serialNumber === serial) ?? devices[0];
+    const match = matchUsbmuxdSerial(devices, serial);
     if (!match) {
       throw new Error(`iOS USB device ${serial} is not connected to usbmuxd`);
     }
-    const raw = await connectUsbmuxdPort(match.deviceId, port, 1_200);
-    return readHelloFromStream(raw, 1_000);
+    return connectUsbmuxdPort(match.deviceId, port, 1_200);
   }
 
   if (targetId.startsWith('usb:android:')) {
     const serial = targetId.slice('usb:android:'.length);
-    const raw = await connectAdbPort(serial, port, 1_500);
-    return readHelloFromStream(raw, 1_000);
+    if (serial.includes(':')) {
+      throw new Error(`Android USB serial must be a USB transport (${serial})`);
+    }
+    return connectAdbPort(serial, port, 1_500);
   }
 
   if (targetId.startsWith('usb:tcp:')) {
-    const rest = targetId.slice('usb:tcp:'.length);
-    const idx = rest.lastIndexOf(':');
-    const host = idx > 0 ? rest.slice(0, idx) : '127.0.0.1';
-    const tcpPort = idx > 0 ? Number(rest.slice(idx + 1)) || port : port;
-    const raw = await connectLocalTcp(host, tcpPort, 1_000);
-    return readHelloFromStream(raw, 1_000);
+    const parsed = parseUsbTcpTarget(targetId, port);
+    if (!parsed || !loopbackTcpHost(parsed.host)) {
+      throw new Error('usb tcp host must be loopback');
+    }
+    return connectLocalTcp(parsed.host, parsed.port, 1_000);
   }
 
   throw new Error(`Unsupported USB target id: ${targetId}`);
+}
+
+export async function openUsbTargetStream(
+  targetId: string,
+  port = CWS_USB_PORT,
+): Promise<{ stream: OpenedUsbStream; hello: UsbHelloPayload }> {
+  const raw = await connectUsbTargetSocket(targetId, port);
+  return readHelloFromStream(raw, 1_000);
 }

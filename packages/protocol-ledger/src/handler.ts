@@ -205,6 +205,26 @@ export class LedgerProtocolHandler implements ProtocolHandler {
     this.btcSession.clientJob = undefined;
   }
 
+  async requestOpenApp(app: LedgerApp): Promise<boolean> {
+    if (!app || app === 'dashboard') {
+      return false;
+    }
+    const label = ledgerAppLabel(app);
+    const ok = await this.confirmation.confirm({
+      brand: 'ledger',
+      kind: 'open-app',
+      title: `Open ${label}`,
+      path: app,
+      message: `Open ${label}`,
+      rawPayload: new Uint8Array(),
+    });
+    if (!ok) {
+      return false;
+    }
+    this.setApp(app);
+    return true;
+  }
+
   setApp(app: LedgerApp): void {
     this.app = app;
     this.ethSession.pendingPersonal = undefined;

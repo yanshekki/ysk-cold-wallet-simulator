@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { browserSiteAllowed, loopbackHost, loopbackOrigin, mutationAllowed } from './origin';
+import {
+  bleSelectIdAllowed,
+  browserSiteAllowed,
+  loopbackHost,
+  loopbackOrigin,
+  mutationAllowed,
+  parseUsbTcpTarget,
+  sanitizeOpenAppName,
+  usbTcpTargetAllowed,
+} from './origin';
 
 describe('proxy control-plane origin', () => {
   it('accepts loopback hosts only', () => {
@@ -36,5 +45,28 @@ describe('proxy control-plane origin', () => {
     expect(mutationAllowed({ ...ok, 'sec-fetch-site': 'cross-site' })).toBe(false);
     expect(mutationAllowed({ ...ok, host: 'evil.example:8788' })).toBe(false);
     expect(mutationAllowed({ ...ok, origin: 'chrome-extension://rabby' })).toBe(false);
+  });
+
+  it('allows usb:tcp only on loopback', () => {
+    expect(parseUsbTcpTarget('usb:tcp:127.0.0.1:21326')).toEqual({ host: '127.0.0.1', port: 21326 });
+    expect(usbTcpTargetAllowed('usb:tcp:127.0.0.1:21326')).toBe(true);
+    expect(usbTcpTargetAllowed('usb:tcp:localhost:21326')).toBe(true);
+    expect(usbTcpTargetAllowed('usb:tcp:8.8.8.8:21326')).toBe(false);
+    expect(usbTcpTargetAllowed('phone-a')).toBe(false);
+  });
+
+  it('selects only a nearby, locked, or bookmarked device', () => {
+    expect(bleSelectIdAllowed('a', ['a'], null, [])).toBe(true);
+    expect(bleSelectIdAllowed('lock', [], 'lock', [])).toBe(true);
+    expect(bleSelectIdAllowed('mark', [], null, ['mark'])).toBe(true);
+    expect(bleSelectIdAllowed('ghost', ['a'], 'lock', ['mark'])).toBe(false);
+  });
+
+  it('keeps open-app names printable ASCII', () => {
+    expect(sanitizeOpenAppName('Bitcoin Test')).toBe('Bitcoin Test');
+    expect(sanitizeOpenAppName('  Ethereum  ')).toBe('Ethereum');
+    expect(sanitizeOpenAppName('')).toBeNull();
+    expect(sanitizeOpenAppName('x'.repeat(33))).toBeNull();
+    expect(sanitizeOpenAppName('ETH\nereum')).toBeNull();
   });
 });

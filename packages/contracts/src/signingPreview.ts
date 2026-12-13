@@ -91,17 +91,37 @@ export function formatSatsBtc(sats: bigint): string {
 /** Shown when a default policy is signed with an all-zero HMAC that was not checked. */
 export const BTC_ZERO_HMAC_WARNING = 'Policy HMAC is all zeros and was not checked.';
 
+export function sighashLabel(value: number): string {
+  const anyone = (value & 0x80) !== 0;
+  const base = value & 0x1f;
+  const names: Record<number, string> = {
+    0: 'DEFAULT',
+    1: 'ALL',
+    2: 'NONE',
+    3: 'SINGLE',
+  };
+  const name = names[base] ?? `0x${base.toString(16)}`;
+  return anyone ? `${name}|ANYONECANPAY` : name;
+}
+
 export function describeBtcPsbt(input: {
   path: string;
   outputs: Array<{ address: string; amountSats: bigint }>;
   feeSats?: bigint;
   /** Default-policy template accepted because the policy HMAC was 32 zero bytes. */
   uncheckedPolicy?: string;
+  paths?: string[];
+  sighash?: number;
 }): SigningDetail {
+  const paths = input.paths?.filter(Boolean) ?? [];
+  const uniquePaths = [...new Set(paths.length > 0 ? paths : [input.path])];
   const fields: SigningField[] = [
     { label: 'CHAIN', value: 'Bitcoin' },
-    { label: 'PATH', value: input.path, mono: true },
+    ...uniquePaths.map((path) => ({ label: 'PATH', value: path, mono: true })),
   ];
+  if (input.sighash != null) {
+    fields.push({ label: 'SIGHASH', value: sighashLabel(input.sighash), mono: true });
+  }
   if (input.uncheckedPolicy) {
     fields.unshift({ label: 'POLICY', value: input.uncheckedPolicy, mono: true });
   }

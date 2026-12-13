@@ -65,9 +65,13 @@ describe('status bus', () => {
 describe('pairing gate', () => {
   it('resolves wait when submit is called', async () => {
     const gate = createPairingGate();
+    expect(gate.isWaiting()).toBe(false);
     const pending = gate.wait();
-    gate.submit('12-34-56');
+    expect(gate.isWaiting()).toBe(true);
+    expect(gate.submit('12-34-56')).toBe(true);
     await expect(pending).resolves.toBe('123456');
+    expect(gate.isWaiting()).toBe(false);
+    expect(gate.submit('000000')).toBe(false);
   });
 
   it('rejects wait when reset', async () => {

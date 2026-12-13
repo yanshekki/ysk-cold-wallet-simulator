@@ -1,3 +1,4 @@
+import { hexToBytes } from '@cws/contracts';
 import { sha256 } from '@noble/hashes/sha2';
 import { entropyByteLength, type Bip39WordCount } from './entropy';
 
@@ -35,14 +36,6 @@ export function minCustomEntropyEvents(kind: CustomEntropyKind, wordCount: Bip39
     case 'cards':
       return wordCount <= 12 ? 32 : 52;
   }
-}
-
-function hexToBytes(hex: string): Uint8Array {
-  const out = new Uint8Array(hex.length / 2);
-  for (let i = 0; i < out.length; i++) {
-    out[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-  }
-  return out;
 }
 
 function bitsToBytes(bits: string): Uint8Array {

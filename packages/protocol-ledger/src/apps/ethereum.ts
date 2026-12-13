@@ -185,12 +185,15 @@ async function handleGetAddress(apdu: Apdu, ctx: EthContext): Promise<Uint8Array
   }
   const path = ethPath(ctx, apduPath);
   if (apdu.p1 === 0x01 || ctx.confirmSilentPublic) {
+    const withChainCode = apdu.p2 === 0x01;
     const request: SigningRequest = {
       brand: 'ledger',
-      kind: 'address',
-      title: 'Export Ethereum address',
+      kind: withChainCode ? 'xpub' : 'address',
+      title: withChainCode ? 'Export Ethereum public key' : 'Export Ethereum address',
       path,
-      message: `Export Ethereum address\n${path}`,
+      message: withChainCode
+        ? `Export Ethereum public key\n${path}`
+        : `Export Ethereum address\n${path}`,
       rawPayload: apdu.data,
     };
     const ok = await ctx.confirmation.confirm(request);

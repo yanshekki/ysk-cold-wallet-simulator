@@ -106,6 +106,8 @@ describe('proxy ui http', () => {
     const page = await fetch(server.url);
     const html = await page.text();
     expect(page.status).toBe(200);
+    expect(page.headers.get('x-frame-options')).toBe('DENY');
+    expect(page.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
     expect(html).toContain('CWS Proxy');
     expect(html).toContain('id="power"');
     expect(html).not.toContain('id="start"');
@@ -221,9 +223,28 @@ describe('proxy ui http', () => {
     expect(pair.status).toBe(200);
     await pending;
     expect(codes).toEqual(['123456']);
+    const secondPair = await controlPost(`${server.url}/pairing`, { code: '654321' });
+    expect(secondPair.status).toBe(409);
 
     const missingDevice = await controlPost(`${server.url}/ble/select`, {});
     expect(missingDevice.status).toBe(400);
+    const ghost = await controlPost(`${server.url}/ble/select`, { id: 'ghost' });
+    expect(ghost.status).toBe(400);
+    const remoteTcp = await controlPost(`${server.url}/ble/select`, { id: 'usb:tcp:8.8.8.8:21326' });
+    expect(remoteTcp.status).toBe(400);
+    bus.patch({
+      nearby: [
+        {
+          id: 'phone-a',
+          name: 'Nano X',
+          rssi: -40,
+          services: [],
+          brand: 'ledger',
+          modelId: 'nano-x',
+          modelName: 'Nano X',
+        },
+      ],
+    });
     const picked = await controlPost(`${server.url}/ble/select`, { id: ' phone-a ' });
     expect(picked.status).toBe(200);
     expect(await picked.json()).toEqual({ ok: true, id: 'phone-a' });
@@ -284,6 +305,49 @@ describe('proxy ui http', () => {
     });
     expect(start.status).toBe(403);
     expect(started).toBe(0);
+  });
+
+  it('rejects pairing when no code is pending', async () => {
+    const bus = createStatusBus();
+    server = await startUiServer({
+      bus,
+      pairing: createPairingGate(),
+      commands: {
+        start() {
+          return;
+        },
+        stop() {
+          return;
+        },
+        labCatalog() {
+          return {
+            ready: false,
+            brand: 'ledger',
+            connectedBrand: null,
+            nearFaucet: '',
+            sections: [],
+          };
+        },
+        setOpenAppName() {
+          return;
+        },
+        selectBle() {
+          return;
+        },
+        unlockBle() {
+          return;
+        },
+        rescanBle() {
+          return;
+        },
+        async runLab() {
+          return '';
+        },
+      },
+      port: 0,
+    });
+    const idle = await controlPost(`${server.url}/pairing`, { code: '123456' });
+    expect(idle.status).toBe(409);
   });
 });
 

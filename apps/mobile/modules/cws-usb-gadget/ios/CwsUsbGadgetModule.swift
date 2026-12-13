@@ -153,18 +153,24 @@ public final class CwsUsbGadgetModule: Module {
         break
       }
 
+      let peerAddr = UInt32(bigEndian: peer.sin_addr.s_addr)
+      if peerAddr != UInt32(INADDR_LOOPBACK).bigEndian {
+        Darwin.close(accepted)
+        continue
+      }
+
       var one: Int32 = 1
       _ = setsockopt(accepted, IPPROTO_TCP, TCP_NODELAY, &one, socklen_t(MemoryLayout<Int32>.size))
       _ = setsockopt(accepted, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
 
       lock.lock()
-      let previous = clientFd
+      if clientFd >= 0 {
+        lock.unlock()
+        Darwin.close(accepted)
+        continue
+      }
       clientFd = accepted
       lock.unlock()
-      if previous >= 0 {
-        Darwin.shutdown(previous, SHUT_RDWR)
-        Darwin.close(previous)
-      }
 
       sendEvent("onClientStateChanged", [
         "connected": true,

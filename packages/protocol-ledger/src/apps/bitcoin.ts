@@ -203,7 +203,7 @@ async function handleGetWalletPublicKey(apdu: Apdu, ctx: BtcContext): Promise<Ui
   if (apdu.p1 !== 0x00 || ctx.confirmSilentPublic) {
     const request: SigningRequest = {
       brand: 'ledger',
-      kind: 'address',
+      kind: 'xpub',
       title: `Export ${COIN[coin].name} key`,
       path,
       message: `Export ${COIN[coin].name} public key\n${path}`,

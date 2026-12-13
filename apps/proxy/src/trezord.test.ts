@@ -1,3 +1,4 @@
+import http from 'node:http';
 import { mnemonicToEntropy } from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english';
 import { describe, expect, it } from 'vitest';
@@ -112,4 +113,51 @@ describe('trezord', () => {
     await bridge.close();
     thp.close();
   });
+
+  it('rejects a non-loopback Host and refuses null session steal', async () => {
+    const model = TREZOR_MODELS.find((item) => item.id === 'safe-7')!;
+    const bridge = await startTrezord(
+      {
+        async app() {
+          return { sessionId: 0, type: 0, payload: new Uint8Array() };
+        },
+      },
+      model,
+      () => undefined,
+      0,
+    );
+    const base = `http://127.0.0.1:${bridge.port}`;
+    const blocked = await new Promise<{ status: number }>((resolve, reject) => {
+      const req = http.request(
+        {
+          hostname: '127.0.0.1',
+          port: bridge.port,
+          path: '/enumerate',
+          method: 'POST',
+          headers: { host: 'evil.example' },
+        },
+        (res) => {
+          res.resume();
+          resolve({ status: res.statusCode ?? 0 });
+        },
+      );
+      req.on('error', reject);
+      req.end();
+    });
+    expect(blocked.status).toBe(403);
+    const listed = (await (await fetch(`${base}/enumerate`, { method: 'POST' })).json()) as Array<{
+      path: string;
+    }>;
+    const first = await (
+      await fetch(`${base}/acquire/${encodeURIComponent(listed[0]!.path)}/null`, { method: 'POST' })
+    ).json() as { session: string };
+    expect(first.session).toBeTruthy();
+    const steal = await fetch(`${base}/acquire/${encodeURIComponent(listed[0]!.path)}/null`, {
+      method: 'POST',
+    });
+    expect(steal.status).toBe(400);
+    expect(await steal.json()).toMatchObject({ error: 'wrong previous session' });
+    await bridge.close();
+  });
 });
+

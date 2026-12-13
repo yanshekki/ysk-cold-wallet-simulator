@@ -1,5 +1,5 @@
 /** Kinds a BLE write must not drive until the phone allows that central. */
-const HOST_GATED_KINDS = new Set(['sign', 'export-seed']);
+const HOST_GATED_KINDS = new Set(['sign', 'export-seed', 'open-app', 'allow-manager', 'xpub']);
 
 export type BleBondState = 'none' | 'bonding' | 'bonded' | 'unsupported';
 

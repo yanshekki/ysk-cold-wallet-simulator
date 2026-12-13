@@ -78,6 +78,7 @@ export type { EthTxInput, SigningDetail, SigningField, SigningStyle } from './si
 export {
   BTC_ZERO_HMAC_WARNING,
   describeBtcPsbt,
+  sighashLabel,
   describeHostSuppliedDigest,
   describeHostSuppliedHash,
   HOST_SUPPLIED_HASH_WARNING,
@@ -111,6 +112,7 @@ export interface ProtocolHandler {
   getCharacteristics(): { write: string; notify: string; writeCmd?: string };
   replaceSeed?(seed: Uint8Array, icarusRoot?: Uint8Array): void;
   setApp?(app: LedgerApp): void;
+  requestOpenApp?(app: LedgerApp): Promise<boolean>;
   getApp?(): LedgerApp;
   resetLink?(): void;
   wipe?(): void;

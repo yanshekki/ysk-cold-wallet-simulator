@@ -2,9 +2,11 @@ import http from 'node:http';
 import type { DeviceModel } from '@cws/contracts';
 import { bytesToHex, decodeUsbProtobuf, encodeUsbProtobuf, hexToBytes } from '@cws/protocol-trezor';
 import type { LogFn } from './log';
+import { loopbackHost } from './origin';
 import { forwardUsb, type TrezorAppLike } from './adapters/trezor';
 
 const BRIDGE_VERSION = '2.0.33';
+const MAX_LISTEN = 8;
 
 export type TrezordHandle = {
   port: number;
@@ -23,6 +25,7 @@ export function startTrezord(
   let session: string | null = null;
   let nextSession = 1;
   let chain = Promise.resolve();
+  let listenInFlight = 0;
 
   function enumerate(): Json {
     return [
@@ -38,6 +41,12 @@ export function startTrezord(
   }
 
   const server = http.createServer((req, res) => {
+    const host = typeof req.headers.host === 'string' ? req.headers.host : undefined;
+    if (!loopbackHost(host)) {
+      res.statusCode = 403;
+      res.end('forbidden');
+      return;
+    }
     const origin = req.headers.origin ?? '*';
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
@@ -59,7 +68,15 @@ export function startTrezord(
           return enumerate();
         }
         if (url.startsWith('/listen')) {
-          return sleep(8_000).then(() => enumerate());
+          if (listenInFlight >= MAX_LISTEN) {
+            throw new Error('too many listen clients');
+          }
+          listenInFlight += 1;
+          return sleep(8_000)
+            .then(() => enumerate())
+            .finally(() => {
+              listenInFlight -= 1;
+            });
         }
         return runExclusive(() => handle(url, method, body));
       })
@@ -98,13 +115,21 @@ export function startTrezord(
       return enumerate();
     }
     if (url.startsWith('/listen')) {
-      await sleep(8_000);
-      return enumerate();
+      if (listenInFlight >= MAX_LISTEN) {
+        throw new Error('too many listen clients');
+      }
+      listenInFlight += 1;
+      try {
+        await sleep(8_000);
+        return enumerate();
+      } finally {
+        listenInFlight -= 1;
+      }
     }
     const acquire = url.match(/^\/acquire\/([^/]+)\/([^/]+)/);
     if (acquire) {
       const previous = decodeURIComponent(acquire[2] ?? 'null');
-      if (session && previous !== session && previous !== 'null') {
+      if (session && previous !== session) {
         throw new Error('wrong previous session');
       }
       session = String(nextSession);

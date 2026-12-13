@@ -522,6 +522,7 @@ export const ja: MessageTree = {
     qrPsbtMismatch: 'このシードではその Bitcoin トランザクションに署名できません。',
     qrCameraDenied: 'カメラの許可が拒否されました。',
     vaultPinInvalid: 'Vault PIN が正しくありません。',
+    vaultPinLocked: 'Vault PIN の失敗が多すぎます。しばらくしてから再試行してください。',
     vaultCorrupted: 'Vault データを復号できませんでした。',
     vaultKekMissing: 'Vault の主暗号鍵を読み取れません。',
     vaultKeystoreBusy: 'システムキーストアが一時的にビジー状態です。画面ロックを解除して再試行してください。',

@@ -1,6 +1,7 @@
 export type PairingGate = {
   wait(signal?: AbortSignal): Promise<string>;
-  submit(code: string): void;
+  submit(code: string): boolean;
+  isWaiting(): boolean;
   reset(): void;
 };
 
@@ -35,8 +36,16 @@ export function createPairingGate(): PairingGate {
     },
     submit(code: string) {
       const digits = code.replace(/\D/g, '');
-      pending?.(digits);
+      const resolve = pending;
+      if (!resolve) {
+        return false;
+      }
       clear();
+      resolve(digits);
+      return true;
+    },
+    isWaiting() {
+      return pending !== undefined;
     },
     reset() {
       fail?.(new Error('pairing cancelled'));

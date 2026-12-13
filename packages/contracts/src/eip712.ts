@@ -1,4 +1,5 @@
 import { keccak_256 } from '@noble/hashes/sha3';
+import { hexToBytes as parseHex } from './bytes';
 
 type TypedField = { name: string; type: string };
 type TypedTypes = Record<string, TypedField[]>;
@@ -57,15 +58,11 @@ function bigintFrom(value: unknown): bigint {
 }
 
 function hexToBytes(hex: string): Uint8Array {
-  const clean = hex.startsWith('0x') || hex.startsWith('0X') ? hex.slice(2) : hex;
-  if (clean.length % 2 !== 0) {
+  try {
+    return parseHex(hex);
+  } catch {
     throw new Error('errors.qrUnsupported');
   }
-  const out = new Uint8Array(clean.length / 2);
-  for (let index = 0; index < out.length; index += 1) {
-    out[index] = Number.parseInt(clean.slice(index * 2, index * 2 + 2), 16);
-  }
-  return out;
 }
 
 function encodeAddress(value: unknown): Uint8Array {

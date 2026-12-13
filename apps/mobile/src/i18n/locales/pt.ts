@@ -522,6 +522,7 @@ export const pt: MessageTree = {
     qrPsbtMismatch: 'Esta semente não pode assinar essa transação Bitcoin.',
     qrCameraDenied: 'Permissão da câmara recusada.',
     vaultPinInvalid: 'PIN do cofre incorreto.',
+    vaultPinLocked: 'Demasiadas tentativas de PIN do cofre. Tente novamente mais tarde.',
     vaultCorrupted: 'Não foi possível desencriptar o item.',
     vaultKekMissing: 'Chave de encriptação do cofre indisponível.',
     vaultKeystoreBusy: 'Armazenamento de chaves temporariamente ocupado. Desbloqueie o ecrã e tente novamente.',

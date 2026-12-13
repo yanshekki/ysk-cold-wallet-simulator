@@ -67,6 +67,8 @@ export type BtcPsbtOutput = {
 export type BtcPsbtPreview = {
   psbt: Uint8Array;
   path: string;
+  paths?: string[];
+  sighash?: number;
   address: string;
   fingerprint: string;
   outputs: BtcPsbtOutput[];
@@ -652,8 +654,7 @@ function sighashFromMap(inputMap: PsbtMap, taproot: boolean): number {
     return taproot ? SIGHASH_DEFAULT : SIGHASH_ALL;
   }
   const value = raw[0]!;
-  const base = value & 0x1f;
-  if (value !== SIGHASH_DEFAULT && base !== SIGHASH_ALL && base !== SIGHASH_NONE && base !== SIGHASH_SINGLE) {
+  if (value !== SIGHASH_DEFAULT && value !== SIGHASH_ALL) {
     throw new Error('errors.qrUnsupported');
   }
   return value;
@@ -859,12 +860,15 @@ function matchAndPreview(seed: Uint8Array, psbt: Uint8Array): { preview: BtcPsbt
   const outputTotal = parsed.outputs.reduce((sum, output) => sum + output.amount, 0n);
   const first = signables[0]!;
   const network = networkFromPath(first.path);
+  const paths = [...new Set(signables.map((item) => item.path))];
   return {
     parsed,
     signables,
     preview: {
       psbt,
       path: first.path,
+      paths,
+      sighash: first.sighash,
       address: addressFor(first.kind, first.pub, first.privateKey, network),
       fingerprint: masterFp.toString(16).padStart(8, '0'),
       outputs: parsed.outputs.map((output) => ({

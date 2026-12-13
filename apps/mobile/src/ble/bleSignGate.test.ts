@@ -37,16 +37,26 @@ describe('BleSignHostGate', () => {
     expect(gate.needsConfirm('export-seed', false)).toBe(true);
   });
 
-  it('does not ask for account, app, or non-BLE confirms', () => {
+  it('does not ask for receive-address discovery or non-BLE confirms', () => {
     const gate = new BleSignHostGate();
     gate.setCentral('central-a');
     gate.beginWrite();
     expect(gate.needsConfirm('address', false)).toBe(false);
     expect(gate.needsConfirm('verify', false)).toBe(false);
-    expect(gate.needsConfirm('open-app', false)).toBe(false);
-    expect(gate.needsConfirm('allow-manager', false)).toBe(false);
+    expect(gate.needsConfirm('open-app', false)).toBe(true);
+    expect(gate.needsConfirm('allow-manager', false)).toBe(true);
+    expect(gate.needsConfirm('xpub', false)).toBe(true);
     gate.endWrite();
     expect(gate.needsConfirm('sign', false)).toBe(false);
+  });
+
+  it('does not treat a missing central id as an allowed host', () => {
+    const gate = new BleSignHostGate();
+    gate.setCentral(null);
+    gate.beginWrite();
+    expect(gate.needsConfirm('sign', false)).toBe(true);
+    gate.allowCurrent();
+    expect(gate.needsConfirm('sign', false)).toBe(true);
   });
 
   it('skips the sheet when the central has a link key', () => {

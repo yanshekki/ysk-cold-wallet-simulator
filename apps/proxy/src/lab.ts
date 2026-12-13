@@ -45,8 +45,6 @@ import type { AdapterHandle, BlePort, ExclusiveLock, NotifyRouter } from './port
 const SIGN_TIMEOUT_MS = 180_000;
 const MAX_INTERACTIVE_PROMPTS = 8;
 const PASSPHRASE_REQUEST_TYPE = 41;
-const PASSPHRASE_ACK_TYPE = 42;
-const EMPTY_PASSPHRASE_ACK = Uint8Array.of(0x0a, 0x00);
 
 export type LabCatalog = {
   ready: boolean;
@@ -315,8 +313,7 @@ export function createLabHandle(opts: {
         continue;
       }
       if (reply.type === PASSPHRASE_REQUEST_TYPE) {
-        reply = await rpcOneKey(PASSPHRASE_ACK_TYPE, EMPTY_PASSPHRASE_ACK);
-        continue;
+        throw new Error('Passphrase required; lab will not send an empty passphrase');
       }
       break;
     }
@@ -353,8 +350,7 @@ export function createLabHandle(opts: {
           continue;
         }
         if (reply.type === PASSPHRASE_REQUEST_TYPE) {
-          reply = await thp.app(PASSPHRASE_ACK_TYPE, EMPTY_PASSPHRASE_ACK);
-          continue;
+          throw new Error('Passphrase required; lab will not send an empty passphrase');
         }
         break;
       }

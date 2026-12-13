@@ -92,8 +92,7 @@ export function shouldRestartAdvertising(
   platform: PeripheralOs,
   reason: 'subscribe' | 'unsubscribe',
 ): boolean {
-  void reason;
-  return platform === 'android';
+  return platform === 'android' && reason === 'unsubscribe';
 }
 
 export function notifyMtuFor(model: DeviceModel, incomingLength: number): number {
@@ -128,6 +127,7 @@ export function createPeripheralLink(options: PeripheralLinkOptions): Peripheral
   let writeEpoch = 0;
   let notifySubscribers = 0;
   let stopped = false;
+  let subscriberCentralId = '';
   let idWritePending: Uint8Array | null = null;
   let writeTail = Promise.resolve();
   let readvertiseTimer: ReturnType<typeof setTimeout> | null = null;
@@ -199,9 +199,16 @@ export function createPeripheralLink(options: PeripheralLinkOptions): Peripheral
         return;
       }
       if (isNotifyChar(event.characteristicUUID)) {
-        notifySubscribers += 1;
+        const centralId = event.centralId?.trim() ?? '';
+        if (notifySubscribers > 0) {
+          return;
+        }
+        notifySubscribers = 1;
+        subscriberCentralId = centralId;
         flushSubscriberWaiters();
-        options.callbacks.onConnected(event.centralId ?? 'host');
+        if (centralId) {
+          options.callbacks.onConnected(centralId);
+        }
         if (shouldRestartAdvertising(options.platform, 'subscribe')) {
           queueReadvertise();
         }
@@ -216,9 +223,8 @@ export function createPeripheralLink(options: PeripheralLinkOptions): Peripheral
         return;
       }
       bumpEpochForHostDrop();
-      if (notifySubscribers > 0) {
-        notifySubscribers -= 1;
-      }
+      notifySubscribers = 0;
+      subscriberCentralId = '';
       bleSignHostGate.setCentral(null);
       resolveHandler(options.handler).resetLink?.();
       options.callbacks.onDisconnected();
@@ -231,6 +237,13 @@ export function createPeripheralLink(options: PeripheralLinkOptions): Peripheral
         void options.ble.respondToPeripheralWriteRequest(event.requestId, true).catch(() => undefined);
       }
       if (sameBleUuid(event.characteristicUUID, CWS_PERIPHERAL_ID.writeCharUUID)) {
+        const lockWriter = event.centralId?.trim() ?? '';
+        if (subscriberCentralId && lockWriter && lockWriter !== subscriberCentralId) {
+          return writeTail;
+        }
+        if (subscriberCentralId && !lockWriter) {
+          return writeTail;
+        }
         try {
           const chunk = event.value ? hexToBytes(event.value) : new Uint8Array();
           const folded = foldBlePeripheralIdWrite(idWritePending, event.offset ?? 0, chunk);
@@ -252,9 +265,15 @@ export function createPeripheralLink(options: PeripheralLinkOptions): Peripheral
           if (!event.value) {
             return;
           }
-          const centralId = event.centralId ?? 'host';
+          const writeId = event.centralId?.trim() ?? '';
+          if (subscriberCentralId && writeId && writeId !== subscriberCentralId) {
+            return;
+          }
+          const centralId = writeId || subscriberCentralId || null;
           bleSignHostGate.setCentral(centralId);
-          options.callbacks.onConnected(centralId);
+          if (centralId) {
+            options.callbacks.onConnected(centralId);
+          }
           const incoming = hexToBytes(event.value);
           const hex = bytesToHex(incoming);
           options.callbacks.onLog('in', hex, `GATT write ${event.characteristicUUID ?? ''}`.trim());
@@ -308,6 +327,7 @@ export function createPeripheralLink(options: PeripheralLinkOptions): Peripheral
       stopped = true;
       writeEpoch += 1;
       notifySubscribers = 0;
+      subscriberCentralId = '';
       flushSubscriberWaiters();
       if (readvertiseTimer) {
         clearTimeout(readvertiseTimer);

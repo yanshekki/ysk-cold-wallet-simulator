@@ -223,8 +223,12 @@ export async function startUsbLink(
           const { openAppName } = decodeUsbAppState(frame.payload);
           const matched = matchLedgerApp(openAppName);
           if (matched && session) {
-            session.setApp(matched);
-            callbacks.onHostSelectApp?.(matched);
+            const ok = session.handler.requestOpenApp
+              ? await session.handler.requestOpenApp(matched)
+              : false;
+            if (ok) {
+              callbacks.onHostSelectApp?.(matched);
+            }
           }
           continue;
         }

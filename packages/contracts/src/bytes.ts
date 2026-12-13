@@ -22,6 +22,9 @@ export function hexToBytes(hex: string): Uint8Array {
   if (clean.length % 2 !== 0) {
     throw new Error('hex string must have even length');
   }
+  if (clean.length > 0 && !/^[0-9a-fA-F]+$/.test(clean)) {
+    throw new Error('hex string must be hexadecimal');
+  }
   const out = new Uint8Array(clean.length / 2);
   for (let i = 0; i < out.length; i++) {
     out[i] = Number.parseInt(clean.slice(i * 2, i * 2 + 2), 16);

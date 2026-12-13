@@ -2,6 +2,7 @@ import net from 'node:net';
 import { CWS_USB_PORT } from '@cws/contracts';
 import {
   connectAdbPort,
+  connectUsbTargetSocket,
   connectUsbmuxdPort,
   listAdbUsbSerials,
   listUsbmuxdDevices,
@@ -14,7 +15,18 @@ async function openFirstPhoneStream(remotePort: number): Promise<{
   label: string;
   stream: OpenedUsbStream;
 }> {
+  const explicit = process.env.CWS_USB_TARGET?.trim();
+  if (explicit) {
+    const stream = await connectUsbTargetSocket(explicit, remotePort);
+    return { label: explicit, stream };
+  }
   const ios = await listUsbmuxdDevices(800);
+  const android = await listAdbUsbSerials(900);
+  if (ios.length + android.length > 1) {
+    throw new Error(
+      'Multiple USB devices; set CWS_USB_TARGET=usb:ios:<serial> or usb:android:<serial>',
+    );
+  }
   for (const dev of ios) {
     try {
       const stream = await connectUsbmuxdPort(dev.deviceId, remotePort, 1_000);
@@ -23,7 +35,6 @@ async function openFirstPhoneStream(remotePort: number): Promise<{
       // Try next device
     }
   }
-  const android = await listAdbUsbSerials(900);
   for (const serial of android) {
     try {
       const stream = await connectAdbPort(serial, remotePort, 1_200);

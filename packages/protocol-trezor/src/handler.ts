@@ -1196,7 +1196,11 @@ export class TrezorThpProtocolHandler implements ProtocolHandler {
     const material = await this.resolveSigningMaterial(pending.sessionId);
     const request: SigningRequest = {
       brand: 'trezor',
-      kind: signing ? 'sign' : 'address',
+      kind: signing
+        ? 'sign'
+        : pending.kind === 'eth-pubkey' || (pending.kind === 'coin' && pending.op.kind === 'pubkey')
+          ? 'xpub'
+          : 'address',
       title: pendingTitle(pending),
       path: pending.path,
       message: pendingMessage(pending),

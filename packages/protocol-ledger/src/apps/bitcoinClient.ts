@@ -445,7 +445,7 @@ async function handleGetExtendedPubkey(apdu: Apdu, ctx: BtcContext): Promise<Uin
   if (parsed.display || apdu.p1 === 0x01 || ctx.confirmSilentPublic) {
     const ok = await ctx.confirmation.confirm({
       brand: 'ledger',
-      kind: 'address',
+      kind: 'xpub',
       title: 'Export Bitcoin xpub',
       path,
       message: `Export Bitcoin xpub\n${path}`,

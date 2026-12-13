@@ -19,7 +19,7 @@ function usage(): string {
   return `cws-proxy — USB HID gadget that pipes to the phone over Wired USB (iOS usbmuxd / Android ADB) or BLE
 
 Usage:
-  cws-proxy [--model <id>] [--scan-ms 4000] [--pairing-code 123456] [--trezord-port 21325] [--ui-port 8788] [--no-hid] [--no-ui]
+  cws-proxy [--model <id>] [--scan-ms 4000] [--trezord-port 21325] [--ui-port 8788] [--no-hid] [--no-ui]
   yarn proxy [same flags]
 
 Opens http://127.0.0.1:8788 and waits for Start (unless auto-start is enabled in Settings).
@@ -85,7 +85,7 @@ async function main(): Promise<void> {
   const parent = new AbortController();
   const pairing = createPairingGate();
   const bus = createStatusBus(ready || macSockets, initialSettings.logCap);
-  const provided = argValue(argv, '--pairing-code') ?? process.env.CWS_PAIRING_CODE;
+  const provided = process.env.CWS_PAIRING_CODE;
   const io: ProxyIo = withUsbDiscovery(
     {
       scan: scanBle,
@@ -130,6 +130,7 @@ async function main(): Promise<void> {
       nativeReady: ready || macSockets,
       picker,
       bleLockFile,
+      bookmarkIds: () => settingsStore.snapshot().bookmarks.map((item) => item.id),
     },
     pairing,
   );

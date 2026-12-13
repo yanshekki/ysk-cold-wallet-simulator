@@ -522,6 +522,7 @@ export const ru: MessageTree = {
     qrPsbtMismatch: 'Этот сид не может подписать эту транзакцию Bitcoin.',
     qrCameraDenied: 'Доступ к камере запрещён.',
     vaultPinInvalid: 'Неверный PIN хранилища.',
+    vaultPinLocked: 'Слишком много неверных попыток PIN хранилища. Повторите позже.',
     vaultCorrupted: 'Не удалось расшифровать запись хранилища.',
     vaultKekMissing: 'Ключ шифрования хранилища недоступен.',
     vaultKeystoreBusy: 'Системное хранилище ключей временно занято. Разблокируйте экран и повторите попытку.',

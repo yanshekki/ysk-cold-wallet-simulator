@@ -276,6 +276,14 @@ describe('Lossless Seed Migration (v1 / v2 -> cws-v3 AES-256-GCM-SIV), Self-Heal
     );
 
     expect(await unlockVaultPin('000000')).toBe(false);
+    const pinRaw = store.get(PIN_META_KEY);
+    expect(pinRaw).toBeTruthy();
+    const pinMeta = JSON.parse(pinRaw!) as { lockedUntil?: number };
+    pinMeta.lockedUntil = Date.now() + 60_000;
+    store.set(PIN_META_KEY, JSON.stringify(pinMeta));
+    await expect(unlockVaultPin('246810')).rejects.toThrow('errors.vaultPinLocked');
+    pinMeta.lockedUntil = 0;
+    store.set(PIN_META_KEY, JSON.stringify(pinMeta));
     expect(await unlockVaultPin('246810')).toBe(true);
     expect(Array.from(await loadEntropy(SLOT_A.id))).toEqual(Array.from(entA));
     expect(Array.from(await loadEntropy(SLOT_B.id))).toEqual(Array.from(entB));

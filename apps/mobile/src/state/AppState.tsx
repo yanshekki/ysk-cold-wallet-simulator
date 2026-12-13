@@ -54,7 +54,12 @@ import {
   type UsbPeripheralHandle,
 } from '../usb/usbPeripheral';
 import { BleHostSheet } from '../signing/BleHostSheet';
-import { PUBLIC_READ_BATCH, PUBLIC_READ_BATCH_MS, PublicReadBatch } from '../signing/publicReadBatch';
+import {
+  PUBLIC_READ_BATCH,
+  PUBLIC_READ_BATCH_MS,
+  PublicReadBatch,
+  publicReadScopeOf,
+} from '../signing/publicReadBatch';
 import { clearDisclaimerAcceptance, loadDisclaimerAccepted, saveDisclaimerAcceptance } from '../disclaimer/store';
 import { I18nProvider, translate } from '../i18n';
 import { describeBlePayload, redactLogHex } from '../lab/apduNote';
@@ -331,7 +336,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     () => ({
       confirm(request) {
         const run = async (): Promise<boolean> => {
-          if (request.kind === 'address' && publicReadBatchRef.current.take()) {
+          if (
+            request.kind === 'address' &&
+            publicReadBatchRef.current.take(publicReadScopeOf(request.brand, request.path))
+          ) {
             return true;
           }
           if (!usbActiveRef.current && bleSignHostGate.needsConfirm(request.kind, false)) {
@@ -1103,7 +1111,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     }
     if (request?.kind === 'address') {
       if (ok) {
-        publicReadBatchRef.current.grant();
+        publicReadBatchRef.current.grant(
+          PUBLIC_READ_BATCH,
+          PUBLIC_READ_BATCH_MS,
+          publicReadScopeOf(request.brand, request.path),
+        );
       } else {
         publicReadBatchRef.current.reset();
       }

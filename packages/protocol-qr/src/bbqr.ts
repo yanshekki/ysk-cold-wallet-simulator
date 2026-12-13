@@ -1,3 +1,4 @@
+import { hexToBytes } from '@cws/contracts';
 import { base32 } from '@scure/base';
 import { unzlibSync, zlibSync } from 'fflate';
 
@@ -194,14 +195,6 @@ export class BbqrDecoder {
       };
     }
   }
-}
-
-function hexToBytes(hex: string): Uint8Array {
-  const out = new Uint8Array(hex.length / 2);
-  for (let index = 0; index < out.length; index += 1) {
-    out[index] = Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16);
-  }
-  return out;
 }
 
 export function isBbqrPart(part: string): boolean {
