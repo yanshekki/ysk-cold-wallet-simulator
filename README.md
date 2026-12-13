@@ -1,5 +1,18 @@
 # YSK Cold Wallet Simulator
 
+A phone application for developers and wallet teams who need to test interoperability with selected Bluetooth and USB hardware wallets.
+
+Language: [中文](README.zh.md) · English
+
+| | |
+|---|---|
+| **Company** | [YSK Limited](https://ysk.hk/) |
+| **Website** | [https://ysk.hk/](https://ysk.hk/) |
+| **Product** | [https://ysk.hk/products/ysk-cold-wallet-simulator](https://ysk.hk/products/ysk-cold-wallet-simulator) |
+| **Contact** | [email@ysk.hk](mailto:email@ysk.hk) |
+| **Version** | 1.3.0 (build 21) |
+| **License** | MIT |
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **Version 1.3.0 (build 21)** · [YSK Limited](https://ysk.hk) · [Product page](https://ysk.hk/products/ysk-cold-wallet-simulator)
@@ -12,13 +25,9 @@ Phone bundle `hk.ysk.cws` · CWS Proxy bundle `hk.ysk.cws.proxy`
 
 Repository: [github.com/yanshekki/ysk-cold-wallet-simulator](https://github.com/yanshekki/ysk-cold-wallet-simulator/)
 
-A phone application for developers and wallet teams who need to test interoperability with selected Bluetooth and USB hardware wallets.
-
 The phone seals a BIP-39, SLIP-39, or raw BIP-32 test secret in operating-system secure storage (`cws-v3` `AES-256-GCM-SIV` envelope with two-phase lossless migration) and speaks the vendor protocol with simulated hardware displays. A desktop proxy can present that phone as a USB HID device. Account data and air-gap signatures can also leave the phone as animated UR, BBQr, or SeedQR codes.
 
 The phone app and the proxy UI include English, 繁體中文（香港）, Español, العربية, Português, Bahasa Indonesia, Français, 日本語, Русский, and Deutsch.
-
-中文說明：[docs/zh-HK.md](docs/zh-HK.md)
 
 ## Warning
 
@@ -217,7 +226,7 @@ What was run, and what was not, is in [docs/testing.md](docs/testing.md). In Oct
 
 | Document | What it is |
 | --- | --- |
-| [docs/zh-HK.md](docs/zh-HK.md) | 中文產品頁：同一版本、警告、下載與文件索引 |
+| [README.zh.md](README.zh.md) | 中文產品頁：同一版本、警告、下載與文件索引 |
 | [docs/wired-usb.md](docs/wired-usb.md) | Wired USB mode (`usbmuxd` & `ADB` tunnel to CWS Proxy) |
 | [docs/proxy-macos.md](docs/proxy-macos.md) | Build CWS Proxy on macOS. Not on the Mac App Store yet |
 | [docs/security.md](docs/security.md) | Public security statement |
@@ -248,3 +257,9 @@ What was run, and what was not, is in [docs/testing.md](docs/testing.md). In Oct
 [MIT](LICENSE). Copyright © 2026 YSK Limited.
 
 MIT does not make CWS a secure element, and it does not make this software a product of Ledger, Trezor, or OneKey. Seeds are not absolutely safe. Read [docs/security.md](docs/security.md).
+
+---
+
+[YSK Limited](https://ysk.hk/) · [https://ysk.hk/](https://ysk.hk/) · [email@ysk.hk](mailto:email@ysk.hk)
+
+Copyright © 2026 YSK Limited.
