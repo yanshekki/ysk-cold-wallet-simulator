@@ -63,6 +63,7 @@ const HARDENED = 0x80000000;
 /** Zondax `ApduError::DataInvalid` / C `APDU_CODE_DATA_INVALID`. */
 const SW_DATA_INVALID = 0x6a80;
 const AVAX_APP_1_4_24 = '1.4.24';
+const AVAX_APP_1_4_25 = '1.4.25';
 const EVM_EXPORT_TX = 0x00000001;
 const AVM_EXPORT_TX = 0x00000004;
 const PVM_EXPORT_TX = 0x00000012;
@@ -174,6 +175,54 @@ function avaxRootContentsStatus(components: number[]): number | null {
     return SW_DATA_INVALID;
   }
   return null;
+}
+
+/**
+ * SIGN_HASH FIRST under 44'/60' is blind signing in app-avalanche 1.4.25
+ * (`root_requires_blind_sign` in `app/rust/src/handlers/avax/sign_hash.rs`,
+ * `handleSignAvaxHash` FIRST_MESSAGE in `app/src/apdu_handler.c`).
+ * `parse_hash` checks path then exact hash length, then this. CWS has no
+ * blind-signing setting, so this matches a device with the setting off:
+ * `parser_blind_sign_not_enabled` → `APDU_CODE_DATA_INVALID` (`0x6A80`).
+ * 44'/9000' is unchanged. Upstream has no silent P1 for FIRST (`FIRST_MESSAGE`
+ * is `0x01` in `constants.rs`); CWS still treats P1 `0x00` as first.
+ */
+function avaxHashBlindSignStatus(components: number[]): number | null {
+  if (!avalancheAppAtLeast(AVAX_APP_1_4_25)) {
+    return null;
+  }
+  if (components[1] === AVAX_COIN_ETH) {
+    return SW_DATA_INVALID;
+  }
+  return null;
+}
+
+/**
+ * SIGN_MSG (`INS 0x06`) may only use a 44'/9000' root from 1.4.25
+ * (`verify_message_root_path` in `app/rust/src/handlers/avax.rs` and
+ * `message.rs`). SIGN tx (`INS 0x05`) still allows 44'/60'.
+ */
+function avaxSignMsgRootStatus(components: number[]): number | null {
+  const base = avaxSignRootStatus(components);
+  if (base !== null) {
+    return base;
+  }
+  if (avalancheAppAtLeast(AVAX_APP_1_4_25) && components[1] === AVAX_COIN_ETH) {
+    return SW_DATA_INVALID;
+  }
+  return null;
+}
+
+function avaxPathCoinType(path: string): number | undefined {
+  const parts = path.split('/');
+  if (parts.length < 3 || parts[0] !== 'm') {
+    return undefined;
+  }
+  const coin = parts[2] ?? '';
+  if (!coin.endsWith("'")) {
+    return Number.parseInt(coin, 10) >>> 0;
+  }
+  return (Number.parseInt(coin.slice(0, -1), 10) + HARDENED) >>> 0;
 }
 
 export function avalancheHash160(publicKey: Uint8Array): Uint8Array {
@@ -328,6 +377,13 @@ async function handleGetXpub(apdu: Apdu, ctx: AvaxContext): Promise<Uint8Array> 
 async function handleSignHash(apdu: Apdu, ctx: AvaxContext): Promise<Uint8Array> {
   const ed25519 = apdu.p2 === P2_ED25519;
   if (apdu.p1 === P1_HASH_FIRST || apdu.p1 === P1_SILENT) {
+    // v1.4.25 `handleSignAvaxHash` FIRST_MESSAGE calls `clean_up_hash_globals()`
+    // before parse (`apdu_handler.c` ~297–344; `_parser_read` / `_parse_sign_hash_tx`
+    // also clean up on failure). A rejected review (`SignUI::reject`) does the
+    // same. Pre-1.4.25 keeps the earlier session on a failed FIRST.
+    if (avalancheAppAtLeast(AVAX_APP_1_4_25)) {
+      clearAvaxSign(ctx);
+    }
     let parsed;
     try {
       parsed = parseBip32Path(apdu.data);
@@ -340,6 +396,10 @@ async function handleSignHash(apdu: Apdu, ctx: AvaxContext): Promise<Uint8Array>
     }
     if (parsed.rest.length < 32) {
       return encodeResponse(new Uint8Array(), SW_WRONG_LENGTH);
+    }
+    const blindSw = avaxHashBlindSignStatus(parsed.components);
+    if (blindSw !== null) {
+      return encodeResponse(new Uint8Array(), blindSw);
     }
     const hash = parsed.rest.subarray(0, 32);
     const path = avaxPath(ctx, parsed.path);
@@ -399,7 +459,7 @@ async function handleSignPayload(apdu: Apdu, ctx: AvaxContext, mode: 'tx' | 'msg
     } catch {
       return encodeResponse(new Uint8Array(), SW_WRONG_LENGTH);
     }
-    const pathSw = avaxSignRootStatus(parsed.components);
+    const pathSw = mode === 'msg' ? avaxSignMsgRootStatus(parsed.components) : avaxSignRootStatus(parsed.components);
     if (pathSw !== null) {
       clearAvaxSign(ctx);
       return encodeResponse(new Uint8Array(), pathSw);
@@ -427,6 +487,12 @@ async function handleSignPayload(apdu: Apdu, ctx: AvaxContext, mode: 'tx' | 'msg
   const root = ctx.session.rootPath;
   if (!root || pathDepth(root) !== AVAX_PREFIX_DEPTH) {
     return encodeResponse(new Uint8Array(), SW_WRONG_LENGTH);
+  }
+  // `_set_tx_hash` / `Sign::verify_message_root` re-check the stored root on
+  // approve so a later chunk cannot sign a message under 44'/60'.
+  if (mode === 'msg' && avalancheAppAtLeast(AVAX_APP_1_4_25) && avaxPathCoinType(root) === AVAX_COIN_ETH) {
+    clearAvaxSign(ctx);
+    return encodeResponse(new Uint8Array(), SW_DATA_INVALID);
   }
   const uploaded = concatBytes(ctx.session.signChunks ?? new Uint8Array(), apdu.data);
   ctx.session.signChunks = undefined;

@@ -74,7 +74,7 @@ function BootGate({ fontsReady }: { fontsReady: boolean }) {
       <View style={frame}>
         <BootSplash
           label={t('common.loading')}
-          version={Constants.expoConfig?.version ?? '1.3.0'}
+          version={Constants.expoConfig?.version ?? '1.3.1'}
         />
       </View>
     );

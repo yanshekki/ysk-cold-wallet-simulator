@@ -98,13 +98,14 @@ describe('ledger app version picks', () => {
     expect(catalogVersion('ethereum', '0')).toBe('1.22.5');
   });
 
-  it('offers Avalanche 1.4.24 and Tron 0.8.2/0.8.3 from the Manager index without moving by-target', () => {
+  it('offers Avalanche 1.4.24/1.4.25 and Tron 0.8.2/0.8.3 from the Manager index without moving by-target', () => {
     const avalanche = ledgerCatalogBase().find((app) => app.id === 'avalanche')!;
     const tron = ledgerCatalogBase().find((app) => app.id === 'tron')!;
     expect(avalanche.version).toBe('1.4.22');
     expect(tron.version).toBe('0.7.10');
     for (const model of ['nano-x', 'stax', 'flex', 'gen5'] as const) {
       expect(versionsForApp(avalanche, model, null)).toContain('1.4.24');
+      expect(versionsForApp(avalanche, model, null)).toContain('1.4.25');
       expect(versionsForApp(tron, model, null)).toContain('0.8.2');
       expect(versionsForApp(tron, model, null)).toContain('0.8.3');
     }

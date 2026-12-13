@@ -57,7 +57,7 @@ function listDevicesPlistXml(): string {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>MessageType</key><string>ListDevices</string>
-  <key>ClientVersionString</key><string>cws-proxy-1.3.0</string>
+  <key>ClientVersionString</key><string>cws-proxy-1.3.1</string>
   <key>ProgName</key><string>cws-proxy</string>
 </dict></plist>`;
 }
@@ -67,7 +67,7 @@ function connectPlistXml(deviceId: number, port: number): string {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>MessageType</key><string>Connect</string>
-  <key>ClientVersionString</key><string>cws-proxy-1.3.0</string>
+  <key>ClientVersionString</key><string>cws-proxy-1.3.1</string>
   <key>ProgName</key><string>cws-proxy</string>
   <key>DeviceID</key><integer>${Math.trunc(deviceId)}</integer>
   <key>PortNumber</key><integer>${htons(port)}</integer>
