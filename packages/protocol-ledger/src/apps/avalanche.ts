@@ -116,9 +116,12 @@ export function avalancheVersionBytes(): Uint8Array {
 }
 
 /**
- * SIGN INIT uses C `extractHDPath` then `_set_root_path` → `verify_avax_root_path`
- * (`app/src/apdu_handler.c`, `app/rust/src/ffi/context.rs`, `app/rust/src/handlers/avax.rs` v1.4.24).
+ * SIGN / SIGN_MSG INIT uses C `extractHDPath` then `_set_root_path` →
+ * `verify_avax_root_path` (`app/src/apdu_handler.c` `process_chunk` P1_INIT,
+ * `app/rust/src/ffi/context.rs`, `app/rust/src/handlers/avax.rs`).
  * Depth above `HDPATH_LEN_DEFAULT` is `0x6700`. Any other root failure is `0x6A80`.
+ * 44'/60' is a valid INIT root on 1.4.25 (INIT returns `APDU_CODE_OK`). SIGN_MSG
+ * refuses 60' later on LAST (`verify_message_root_path` / `_set_tx_hash`).
  */
 function avaxSignRootStatus(components: number[]): number | null {
   if (!avalancheAppAtLeast(AVAX_APP_1_4_24)) {
@@ -192,22 +195,6 @@ function avaxHashBlindSignStatus(components: number[]): number | null {
     return null;
   }
   if (components[1] === AVAX_COIN_ETH) {
-    return SW_DATA_INVALID;
-  }
-  return null;
-}
-
-/**
- * SIGN_MSG (`INS 0x06`) may only use a 44'/9000' root from 1.4.25
- * (`verify_message_root_path` in `app/rust/src/handlers/avax.rs` and
- * `message.rs`). SIGN tx (`INS 0x05`) still allows 44'/60'.
- */
-function avaxSignMsgRootStatus(components: number[]): number | null {
-  const base = avaxSignRootStatus(components);
-  if (base !== null) {
-    return base;
-  }
-  if (avalancheAppAtLeast(AVAX_APP_1_4_25) && components[1] === AVAX_COIN_ETH) {
     return SW_DATA_INVALID;
   }
   return null;
@@ -459,7 +446,7 @@ async function handleSignPayload(apdu: Apdu, ctx: AvaxContext, mode: 'tx' | 'msg
     } catch {
       return encodeResponse(new Uint8Array(), SW_WRONG_LENGTH);
     }
-    const pathSw = mode === 'msg' ? avaxSignMsgRootStatus(parsed.components) : avaxSignRootStatus(parsed.components);
+    const pathSw = avaxSignRootStatus(parsed.components);
     if (pathSw !== null) {
       clearAvaxSign(ctx);
       return encodeResponse(new Uint8Array(), pathSw);
@@ -488,8 +475,11 @@ async function handleSignPayload(apdu: Apdu, ctx: AvaxContext, mode: 'tx' | 'msg
   if (!root || pathDepth(root) !== AVAX_PREFIX_DEPTH) {
     return encodeResponse(new Uint8Array(), SW_WRONG_LENGTH);
   }
-  // `_set_tx_hash` / `Sign::verify_message_root` re-check the stored root on
-  // approve so a later chunk cannot sign a message under 44'/60'.
+  // Official 1.4.25 INIT (`process_chunk` P1_INIT) only runs `verify_avax_root_path`,
+  // so 44'/60' stores and returns `9000`. Refusal is on LAST: `message.rs`
+  // `start_sign` → `verify_message_root_path`, and `_set_tx_hash` re-checks
+  // `Sign::verify_message_root()` so an ADD+LAST cannot sign under 44'/60'.
+  // SIGN tx (`INS 0x05`) still allows 60'.
   if (mode === 'msg' && avalancheAppAtLeast(AVAX_APP_1_4_25) && avaxPathCoinType(root) === AVAX_COIN_ETH) {
     clearAvaxSign(ctx);
     return encodeResponse(new Uint8Array(), SW_DATA_INVALID);

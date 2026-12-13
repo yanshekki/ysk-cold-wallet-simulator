@@ -112,19 +112,28 @@ describe('Ledger Avalanche 1.4.25 sign-hash blind signing and SIGN_MSG root', ()
     expect(Array.from(signed.subarray(0, 65))).toEqual(Array.from(expected));
   });
 
-  it('refuses SIGN_MSG 44\'/60\' with 6A80 when ≥ 1.4.25', async () => {
+  it('accepts SIGN_MSG INIT 44\'/60\' then refuses LAST with 6A80 when ≥ 1.4.25', async () => {
     setLedgerVersionPicks({ avalanche: '1.4.25' });
     const session: AvaxSession = {};
     const ctx = avaxCtx(session);
     const init = await handleAvalancheApdu(parseApdu(encodeApdu(0x80, 0x06, 0x00, 0x00, encodePath(ROOT_ETH))), ctx);
-    expect(statusWord(init)).toBe(SW_DATA_INVALID);
-    expect(session.rootPath).toBeUndefined();
+    expect(statusWord(init)).toBe(SW_OK);
+    expect(session.rootPath).toBe("m/44'/60'/0'");
+    const add = await handleAvalancheApdu(
+      parseApdu(encodeApdu(0x80, 0x06, 0x01, 0x00, Uint8Array.of(0xbb))),
+      ctx,
+    );
+    expect(statusWord(add)).toBe(SW_OK);
+    expect(session.rootPath).toBe("m/44'/60'/0'");
     const last = await handleAvalancheApdu(
       parseApdu(encodeApdu(0x80, 0x06, 0x02, 0x00, Uint8Array.of(0xaa))),
       ctx,
     );
-    expect(statusWord(last)).not.toBe(SW_OK);
+    expect(statusWord(last)).toBe(SW_DATA_INVALID);
+    expect(last.length).toBe(2);
     expect(session.hashConfirmed).toBeFalsy();
+    expect(session.pendingHash).toBeUndefined();
+    expect(session.rootPath).toBeUndefined();
   });
 
   it('still signs SIGN_MSG 44\'/9000\' when ≥ 1.4.25', async () => {
