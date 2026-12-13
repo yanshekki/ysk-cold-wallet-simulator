@@ -65,7 +65,7 @@ export function defaultProxySettingsPath(
   return path.join(base, 'cws-proxy', 'proxy-settings.json');
 }
 
-function sanitizePort(value: unknown, fallback: number): number {
+export function sanitizePort(value: unknown, fallback: number): number {
   if (typeof value !== 'number' || !Number.isInteger(value)) {
     return fallback;
   }
@@ -75,7 +75,7 @@ function sanitizePort(value: unknown, fallback: number): number {
   return value;
 }
 
-function sanitizeScanMs(value: unknown, fallback: ScanWindowMs): ScanWindowMs {
+export function sanitizeScanMs(value: unknown, fallback: ScanWindowMs): ScanWindowMs {
   return SCAN_OPTIONS.includes(value as ScanWindowMs) ? (value as ScanWindowMs) : fallback;
 }
 

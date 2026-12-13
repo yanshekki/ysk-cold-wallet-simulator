@@ -4,7 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { LEDGER_MODELS } from '@cws/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
-import { encodeHidFrame, openHidSocket, takeHidFrames, type HidFrame } from './hidSocket';
+import {
+  encodeHidFrame,
+  HID_FRAME_MAX,
+  HID_FRAME_MAX_UNAUTH,
+  openHidSocket,
+  takeHidFrames,
+  type HidFrame,
+} from './hidSocket';
 
 const FLEX = LEDGER_MODELS.find((model) => model.id === 'flex')!;
 const GEN5 = LEDGER_MODELS.find((model) => model.id === 'gen5')!;
@@ -28,6 +35,16 @@ describe('hid socket frames', () => {
     const { frames, rest } = takeHidFrames(full.subarray(0, 6));
     expect(frames).toEqual([]);
     expect(rest.length).toBe(6);
+  });
+
+  it('rejects a 1 MiB length prefix before buffering the body', () => {
+    const header = Buffer.alloc(4);
+    header.writeUInt32BE(1_000_000, 0);
+    expect(() => takeHidFrames(header)).toThrow(/too large \(1000000\)/);
+    header.writeUInt32BE(HID_FRAME_MAX + 1, 0);
+    expect(() => takeHidFrames(header)).toThrow(/too large/);
+    header.writeUInt32BE(HID_FRAME_MAX_UNAUTH + 1, 0);
+    expect(() => takeHidFrames(header, HID_FRAME_MAX_UNAUTH)).toThrow(/too large/);
   });
 });
 

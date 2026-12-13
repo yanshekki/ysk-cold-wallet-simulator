@@ -4,6 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  BLE_FRAME_MAX,
+  BLE_FRAME_MAX_UNAUTH,
   encodeBleFrame,
   identifyBleSocket,
   openBleSocket,
@@ -25,6 +27,16 @@ describe('ble socket frames', () => {
       { op: 'ok' },
       { op: 'notify', packet: Buffer.from('hi').toString('base64') },
     ]);
+  });
+
+  it('rejects a 1 MiB length prefix before buffering the body', () => {
+    const header = Buffer.alloc(4);
+    header.writeUInt32BE(1_000_000, 0);
+    expect(() => takeBleFrames(header)).toThrow(/too large \(1000000\)/);
+    header.writeUInt32BE(BLE_FRAME_MAX + 1, 0);
+    expect(() => takeBleFrames(header)).toThrow(/too large/);
+    header.writeUInt32BE(BLE_FRAME_MAX_UNAUTH + 1, 0);
+    expect(() => takeBleFrames(header, BLE_FRAME_MAX_UNAUTH)).toThrow(/too large/);
   });
 });
 

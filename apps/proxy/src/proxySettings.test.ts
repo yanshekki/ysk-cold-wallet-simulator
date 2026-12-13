@@ -7,7 +7,9 @@ import {
   defaultProxySettings,
   defaultProxySettingsPath,
   readProxySettings,
+  sanitizePort,
   sanitizeProxySettings,
+  sanitizeScanMs,
   writeProxySettings,
 } from './proxySettings';
 
@@ -93,5 +95,14 @@ describe('proxySettings', () => {
 
     writeProxySettings(file, store.reset());
     expect(readProxySettings(file)).toEqual(defaultProxySettings());
+  });
+
+  it('applies the HTTP scan-ms and trezord-port sanitizer to CLI-like numbers', () => {
+    expect(sanitizeScanMs(Number('10'), 4000)).toBe(4000);
+    expect(sanitizeScanMs(Number('4000'), 2000)).toBe(4000);
+    expect(sanitizeScanMs(Number('not-a-number'), 4000)).toBe(4000);
+    expect(sanitizePort(Number('80'), 21325)).toBe(21325);
+    expect(sanitizePort(Number('21325'), 4000)).toBe(21325);
+    expect(sanitizePort(Number('99999'), 21325)).toBe(21325);
   });
 });

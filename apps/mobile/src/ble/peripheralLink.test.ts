@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LEDGER_MODELS, bytesToHex, type ProtocolHandler } from '@cws/contracts';
+import { CWS_PERIPHERAL_ID, LEDGER_MODELS, bytesToHex, type ProtocolHandler } from '@cws/contracts';
 import { LedgerProtocolHandler, TAG_MTU, framePayload, DEFAULT_MTU } from '@cws/protocol-ledger';
 import {
   ANDROID_READVERTISE_DELAY_MS,
@@ -69,9 +69,11 @@ function createBle() {
 
 function createCallbacks() {
   const connected: string[] = [];
+  const peripheralIds: string[] = [];
   const state = { disconnected: 0 };
   return {
     connected,
+    peripheralIds,
     state,
     callbacks: {
       onConnected: (id: string) => {
@@ -81,6 +83,9 @@ function createCallbacks() {
         state.disconnected += 1;
       },
       onLog: () => undefined,
+      onPeripheralId: (id: string) => {
+        peripheralIds.push(id);
+      },
     },
   };
 }
@@ -90,7 +95,7 @@ function openLink(
   overrides?: Partial<PeripheralLinkOptions> & { handler?: ProtocolHandler },
 ) {
   const { ble, notifies, advertising } = createBle();
-  const { callbacks, connected, state } = createCallbacks();
+  const { callbacks, connected, peripheralIds, state } = createCallbacks();
   const handler = overrides?.handler ?? ledgerMtuHandler();
   const link = createPeripheralLink({
     platform,
@@ -108,6 +113,7 @@ function openLink(
     notifies,
     advertising,
     connected,
+    peripheralIds,
     disconnected: () => state.disconnected,
     handler,
   };
@@ -321,6 +327,62 @@ describe('Ledger TAG_MTU stay-up policy', () => {
     expect(advertising).toHaveLength(0);
     expect(ble.setServices).not.toHaveBeenCalled();
     expect(ble.closeGattServer).not.toHaveBeenCalled();
+  });
+
+  it('accepts a lock write before notify subscribe so identify still works', async () => {
+    const { link, peripheralIds } = openLink('ios');
+    const lockId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    await link.onWriteRequest({
+      value: bytesToHex(new TextEncoder().encode(lockId)),
+      characteristicUUID: CWS_PERIPHERAL_ID.writeCharUUID,
+      centralId: 'proxy',
+    });
+    expect(peripheralIds).toEqual([lockId]);
+  });
+
+  it('rejects lock writes from a different or missing central once a subscriber is bound', async () => {
+    const { link, peripheralIds } = openLink('android');
+    const lockId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    const value = bytesToHex(new TextEncoder().encode(lockId));
+    link.onSubscribed({
+      characteristicUUID: nanoX.notifyCharUUID,
+      centralId: 'chrome',
+    });
+    await link.onWriteRequest({
+      value,
+      characteristicUUID: CWS_PERIPHERAL_ID.writeCharUUID,
+      centralId: 'other',
+    });
+    await link.onWriteRequest({
+      value,
+      characteristicUUID: CWS_PERIPHERAL_ID.writeCharUUID,
+    });
+    expect(peripheralIds).toEqual([]);
+    await link.onWriteRequest({
+      value,
+      characteristicUUID: CWS_PERIPHERAL_ID.writeCharUUID,
+      centralId: 'chrome',
+    });
+    expect(peripheralIds).toEqual([lockId]);
+  });
+
+  it('rejects lock writes after an anonymous subscriber so a missing centralId cannot inherit the slot', async () => {
+    const { link, peripheralIds } = openLink('android');
+    const lockId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    const value = bytesToHex(new TextEncoder().encode(lockId));
+    link.onSubscribed({
+      characteristicUUID: nanoX.notifyCharUUID,
+    });
+    await link.onWriteRequest({
+      value,
+      characteristicUUID: CWS_PERIPHERAL_ID.writeCharUUID,
+      centralId: 'other',
+    });
+    await link.onWriteRequest({
+      value,
+      characteristicUUID: CWS_PERIPHERAL_ID.writeCharUUID,
+    });
+    expect(peripheralIds).toEqual([]);
   });
 
   it('cancels a pending Android readvertise when the session stops', async () => {

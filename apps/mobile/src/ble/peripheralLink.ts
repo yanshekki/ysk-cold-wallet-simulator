@@ -238,10 +238,7 @@ export function createPeripheralLink(options: PeripheralLinkOptions): Peripheral
       }
       if (sameBleUuid(event.characteristicUUID, CWS_PERIPHERAL_ID.writeCharUUID)) {
         const lockWriter = event.centralId?.trim() ?? '';
-        if (subscriberCentralId && lockWriter && lockWriter !== subscriberCentralId) {
-          return writeTail;
-        }
-        if (subscriberCentralId && !lockWriter) {
+        if (notifySubscribers > 0 && (!lockWriter || lockWriter !== subscriberCentralId)) {
           return writeTail;
         }
         try {

@@ -4,6 +4,11 @@ import { unzlibSync, zlibSync } from 'fflate';
 
 const MAGIC = 'B$';
 const BASE36 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+/** Two base36 index digits cap the protocol at 36² − 1 parts. */
+export const BBQR_MAX_PARTS = 36 * 36 - 1;
+/** Version-40 QR payload is smaller; keep a little headroom for paste. */
+export const BBQR_MAX_PART_BODY = 4096;
+export const BBQR_MAX_DECODED = 512 * 1024;
 
 export type BbqrFileType = 'P' | 'T' | 'J' | 'U' | 'H' | 'S';
 export type BbqrEncoding = '2' | 'H' | 'Z';
@@ -73,14 +78,34 @@ function encodeBody(payload: Uint8Array, encoding: BbqrEncoding): string {
 }
 
 function decodeBody(body: string, encoding: string): Uint8Array {
+  if (body.length > BBQR_MAX_PARTS * BBQR_MAX_PART_BODY) {
+    throw new Error('errors.qrBadUr');
+  }
   if (encoding === 'H') {
-    return hexToBytes(body);
+    const payload = hexToBytes(body);
+    if (payload.length > BBQR_MAX_DECODED) {
+      throw new Error('errors.qrBadUr');
+    }
+    return payload;
   }
   if (encoding === '2') {
-    return decodeBase32(body);
+    const payload = decodeBase32(body);
+    if (payload.length > BBQR_MAX_DECODED) {
+      throw new Error('errors.qrBadUr');
+    }
+    return payload;
   }
   if (encoding === 'Z') {
-    return unzlibSync(decodeBase32(body));
+    const compressed = decodeBase32(body);
+    if (compressed.length > BBQR_MAX_DECODED) {
+      throw new Error('errors.qrBadUr');
+    }
+    const out = new Uint8Array(BBQR_MAX_DECODED + 1);
+    const payload = unzlibSync(compressed, { out });
+    if (payload.length > BBQR_MAX_DECODED) {
+      throw new Error('errors.qrBadUr');
+    }
+    return payload;
   }
   throw new Error('errors.qrUnsupported');
 }
@@ -126,12 +151,21 @@ export function parseBbqrPart(part: string): {
   if (!'PTJUHS'.includes(type)) {
     throw new Error('errors.qrWrongType');
   }
+  const index = fromBase36(trimmed.slice(4, 6));
+  const total = fromBase36(trimmed.slice(6, 8));
+  const body = trimmed.slice(8);
+  if (total < 1 || total > BBQR_MAX_PARTS || index < 0 || index >= total) {
+    throw new Error('errors.qrBadUr');
+  }
+  if (body.length > BBQR_MAX_PART_BODY) {
+    throw new Error('errors.qrBadUr');
+  }
   return {
     encoding,
     type,
-    index: fromBase36(trimmed.slice(4, 6)),
-    total: fromBase36(trimmed.slice(6, 8)),
-    body: trimmed.slice(8),
+    index,
+    total,
+    body,
   };
 }
 

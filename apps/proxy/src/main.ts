@@ -8,7 +8,7 @@ import { createLog } from './log';
 import { createVirtualHid, identifyBle, nativeOk, openBle, scanBle } from './native';
 import { openBrowser } from './open';
 import { createPairingGate } from './pairing';
-import { createSettingsStore, defaultProxySettingsPath } from './proxySettings';
+import { createSettingsStore, defaultProxySettingsPath, sanitizePort, sanitizeScanMs } from './proxySettings';
 import { createRuntime } from './runtime';
 import { createStatusBus } from './status';
 import { withUsbDiscovery } from './usbTransport';
@@ -112,10 +112,14 @@ async function main(): Promise<void> {
   const bleLockFile = defaultBleLockPath();
   const picker = !noUi || readBleLock(bleLockFile) !== null;
   const effectiveSkipHid = cliNoHid || initialSettings.skipHid;
-  const effectiveScanMs = cliScanMs ? Number(cliScanMs) : initialSettings.scanMs;
-  const effectiveTrezordPort = cliTrezordPort
-    ? Number(cliTrezordPort)
-    : initialSettings.trezordPort;
+  const effectiveScanMs =
+    cliScanMs === undefined
+      ? initialSettings.scanMs
+      : sanitizeScanMs(Number(cliScanMs), initialSettings.scanMs);
+  const effectiveTrezordPort =
+    cliTrezordPort === undefined
+      ? initialSettings.trezordPort
+      : sanitizePort(Number(cliTrezordPort), initialSettings.trezordPort);
 
   const runtime = createRuntime(
     io,
@@ -166,9 +170,13 @@ async function main(): Promise<void> {
         const next = settingsStore.update(patch);
         bus.setLogCap(next.logCap);
         runtime.reconfigure({
-          scanMs: cliScanMs ? Number(cliScanMs) : next.scanMs,
+          scanMs:
+            cliScanMs === undefined ? next.scanMs : sanitizeScanMs(Number(cliScanMs), next.scanMs),
           skipHid: cliNoHid || next.skipHid,
-          trezordPort: cliTrezordPort ? Number(cliTrezordPort) : next.trezordPort,
+          trezordPort:
+            cliTrezordPort === undefined
+              ? next.trezordPort
+              : sanitizePort(Number(cliTrezordPort), next.trezordPort),
         });
         return next;
       },
@@ -176,9 +184,13 @@ async function main(): Promise<void> {
         const next = settingsStore.reset();
         bus.setLogCap(next.logCap);
         runtime.reconfigure({
-          scanMs: cliScanMs ? Number(cliScanMs) : next.scanMs,
+          scanMs:
+            cliScanMs === undefined ? next.scanMs : sanitizeScanMs(Number(cliScanMs), next.scanMs),
           skipHid: cliNoHid || next.skipHid,
-          trezordPort: cliTrezordPort ? Number(cliTrezordPort) : next.trezordPort,
+          trezordPort:
+            cliTrezordPort === undefined
+              ? next.trezordPort
+              : sanitizePort(Number(cliTrezordPort), next.trezordPort),
         });
         return next;
       },
@@ -193,7 +205,10 @@ async function main(): Promise<void> {
         return collectDiagnostics({
           status: bus.snapshot(),
           uiPort: boundPort,
-          trezordPort: cliTrezordPort ? Number(cliTrezordPort) : snapSettings.trezordPort,
+          trezordPort:
+            cliTrezordPort === undefined
+              ? snapSettings.trezordPort
+              : sanitizePort(Number(cliTrezordPort), snapSettings.trezordPort),
           skipHid: cliNoHid || snapSettings.skipHid,
         });
       },

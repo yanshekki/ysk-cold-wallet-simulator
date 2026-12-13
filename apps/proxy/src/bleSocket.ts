@@ -1,7 +1,8 @@
 import net from 'node:net';
 import type { BlePort, Unsubscribe } from './ports';
 
-export const BLE_FRAME_MAX = 1_000_000;
+export const BLE_FRAME_MAX = 65_536;
+export const BLE_FRAME_MAX_UNAUTH = 16_384;
 const OPEN_MS = 8_000;
 
 export type BleFrame = {
@@ -48,7 +49,10 @@ export function encodeBleFrame(frame: BleFrame): Buffer {
   return Buffer.concat([header, body]);
 }
 
-export function takeBleFrames(buffer: Buffer<ArrayBufferLike>): {
+export function takeBleFrames(
+  buffer: Buffer<ArrayBufferLike>,
+  maxFrame = BLE_FRAME_MAX,
+): {
   frames: BleFrame[];
   rest: Buffer<ArrayBufferLike>;
 } {
@@ -56,7 +60,7 @@ export function takeBleFrames(buffer: Buffer<ArrayBufferLike>): {
   let rest: Buffer<ArrayBufferLike> = buffer;
   while (rest.length >= 4) {
     const size = rest.readUInt32BE(0);
-    if (size > BLE_FRAME_MAX) {
+    if (size > maxFrame) {
       throw new Error(`ble frame too large (${size})`);
     }
     if (rest.length < 4 + size) {

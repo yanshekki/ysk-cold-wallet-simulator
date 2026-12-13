@@ -2,7 +2,8 @@ import net from 'node:net';
 import { hidDescriptorFor, USB_HID_REPORT_SIZE, type DeviceModel } from '@cws/contracts';
 import type { HidPort, Unsubscribe } from './ports';
 
-export const HID_FRAME_MAX = 1_000_000;
+export const HID_FRAME_MAX = 65_536;
+export const HID_FRAME_MAX_UNAUTH = 16_384;
 const OPEN_MS = 8_000;
 
 export type HidFrame = {
@@ -23,7 +24,10 @@ export function encodeHidFrame(frame: HidFrame): Buffer {
   return Buffer.concat([header, body]);
 }
 
-export function takeHidFrames(buffer: Buffer<ArrayBufferLike>): {
+export function takeHidFrames(
+  buffer: Buffer<ArrayBufferLike>,
+  maxFrame = HID_FRAME_MAX,
+): {
   frames: HidFrame[];
   rest: Buffer<ArrayBufferLike>;
 } {
@@ -31,7 +35,7 @@ export function takeHidFrames(buffer: Buffer<ArrayBufferLike>): {
   let rest: Buffer<ArrayBufferLike> = buffer;
   while (rest.length >= 4) {
     const size = rest.readUInt32BE(0);
-    if (size > HID_FRAME_MAX) {
+    if (size > maxFrame) {
       throw new Error(`hid frame too large (${size})`);
     }
     if (rest.length < 4 + size) {

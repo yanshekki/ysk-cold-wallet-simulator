@@ -20,8 +20,27 @@ struct HidFrame: Codable {
   var token: String?
 }
 
+/// Length-prefixed Unix IPC. Authenticated frames stay small (HID reports / BLE
+/// packets). Unauthenticated prefixes used to allow 1 MiB of buffering.
 enum HidCodec {
-  static let maxFrame = 1_000_000
+  static let maxFrame = 65_536
+  static let maxUnauthFrame = 16_384
+
+  static func tokensEqual(_ left: String?, _ right: String) -> Bool {
+    let a = Array((left ?? "").utf8)
+    let b = Array(right.utf8)
+    let count = max(a.count, b.count)
+    guard count > 0 else {
+      return false
+    }
+    var diff: UInt8 = a.count == b.count ? 0 : 1
+    for index in 0..<count {
+      let x = index < a.count ? a[index] : 0
+      let y = index < b.count ? b[index] : 0
+      diff |= x ^ y
+    }
+    return diff == 0
+  }
 
   static func encode(_ frame: HidFrame) throws -> Data {
     let encoder = JSONEncoder()
@@ -32,7 +51,7 @@ enum HidCodec {
     return header + body
   }
 
-  static func take(from buffer: inout Data) throws -> [HidFrame] {
+  static func take(from buffer: inout Data, maxFrame: Int = Self.maxFrame) throws -> [HidFrame] {
     let decoder = JSONDecoder()
     var frames: [HidFrame] = []
     while buffer.count >= 4 {

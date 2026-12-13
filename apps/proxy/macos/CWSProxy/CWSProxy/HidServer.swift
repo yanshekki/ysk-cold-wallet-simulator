@@ -118,7 +118,7 @@ final class HidServer {
   }
 
   private func authorizeAndPromote(_ fd: Int32, token: String?) -> Bool {
-    guard expectedToken.isEmpty || token == expectedToken else {
+    guard !expectedToken.isEmpty, HidCodec.tokensEqual(token, expectedToken) else {
       return false
     }
     lock.lock()
@@ -159,7 +159,10 @@ final class HidServer {
       }
       localIncoming.append(contentsOf: chunk.prefix(n))
       do {
-        let frames = try HidCodec.take(from: &localIncoming)
+        let frames = try HidCodec.take(
+          from: &localIncoming,
+          maxFrame: authenticated ? HidCodec.maxFrame : HidCodec.maxUnauthFrame
+        )
         for frame in frames {
           if !authenticated {
             guard authorizeAndPromote(fd, token: frame.token) else {
@@ -168,7 +171,7 @@ final class HidServer {
               return
             }
             authenticated = true
-          } else if !expectedToken.isEmpty && frame.token != expectedToken {
+          } else if !HidCodec.tokensEqual(frame.token, expectedToken) {
             dropClient(fd)
             return
           }

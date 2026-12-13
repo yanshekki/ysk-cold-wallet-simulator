@@ -1,9 +1,9 @@
 import { mnemonicToSeedSync } from '@scure/bip39';
 import { describe, expect, it } from 'vitest';
-import { BbqrDecoder, encodeBbqr } from './bbqr';
+import { BbqrDecoder, encodeBbqr, BBQR_MAX_PART_BODY } from './bbqr';
 import { encodeBtcSignRequestUr, decodeBtcSignRequest, signBtcMessage } from './btcMessage';
 import { encodeCosmosSignRequestUr, decodeCosmosSignRequest, signCosmosRequest } from './cosmosSign';
-import { FountainUrDecoder } from './ur';
+import { FountainUrDecoder, UR_MAX_EXPECTED_PARTS, UR_MAX_PART_CHARS } from './ur';
 import { encodeSolSignRequestUr, decodeSolSignRequest, signSolRequest } from './solSign';
 
 const FOUNDATION = 'test test test test test test test test test test test junk';
@@ -83,5 +83,23 @@ describe('chain QR signing', () => {
     expect(progress.complete).toBe(true);
     expect(progress.success).toBe(false);
     expect(progress.error).toBe('errors.qrUnsupported');
+  });
+
+  it('rejects oversized BBQR part bodies and indexes past total', () => {
+    const huge = new BbqrDecoder().receive(`B$2P0001${'A'.repeat(BBQR_MAX_PART_BODY + 1)}`);
+    expect(huge.complete).toBe(true);
+    expect(huge.success).toBe(false);
+    const pastEnd = new BbqrDecoder().receive('B$2P0101AA');
+    expect(pastEnd.complete).toBe(true);
+    expect(pastEnd.success).toBe(false);
+  });
+
+  it('rejects fountain URs that claim too many parts or oversized strings', () => {
+    const tooMany = new FountainUrDecoder().receive(`ur:bytes/1-${UR_MAX_EXPECTED_PARTS + 1}/aa`);
+    expect(tooMany.complete).toBe(true);
+    expect(tooMany.success).toBe(false);
+    const huge = new FountainUrDecoder().receive(`ur:bytes/${'a'.repeat(UR_MAX_PART_CHARS)}`);
+    expect(huge.complete).toBe(true);
+    expect(huge.success).toBe(false);
   });
 });

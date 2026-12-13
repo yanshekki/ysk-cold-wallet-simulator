@@ -151,7 +151,7 @@ final class BleServer {
   }
 
   private func authorizeAndPromote(_ fd: Int32, token: String?) -> Bool {
-    guard expectedToken.isEmpty || token == expectedToken else {
+    guard !expectedToken.isEmpty, HidCodec.tokensEqual(token, expectedToken) else {
       return false
     }
     lock.lock()
@@ -192,7 +192,10 @@ final class BleServer {
       }
       localIncoming.append(contentsOf: chunk.prefix(n))
       do {
-        let frames = try take(from: &localIncoming)
+        let frames = try take(
+          from: &localIncoming,
+          maxFrame: authenticated ? HidCodec.maxFrame : HidCodec.maxUnauthFrame
+        )
         for frame in frames {
           if !authenticated {
             guard authorizeAndPromote(fd, token: frame.token) else {
@@ -201,7 +204,7 @@ final class BleServer {
               return
             }
             authenticated = true
-          } else if !expectedToken.isEmpty && frame.token != expectedToken {
+          } else if !HidCodec.tokensEqual(frame.token, expectedToken) {
             dropClient(fd)
             return
           }
@@ -352,7 +355,7 @@ final class BleServer {
     return header + body
   }
 
-  private func take(from buffer: inout Data) throws -> [BleFrame] {
+  private func take(from buffer: inout Data, maxFrame: Int = HidCodec.maxFrame) throws -> [BleFrame] {
     let decoder = JSONDecoder()
     var frames: [BleFrame] = []
     while buffer.count >= 4 {
@@ -362,7 +365,7 @@ final class BleServer {
           | UInt32(buffer[buffer.startIndex + 2]) << 8
           | UInt32(buffer[buffer.startIndex + 3])
       )
-      if size > HidCodec.maxFrame {
+      if size > maxFrame {
         throw HidError.frameTooLarge(size)
       }
       if buffer.count < 4 + size {
