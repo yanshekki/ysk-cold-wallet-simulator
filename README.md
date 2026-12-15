@@ -17,7 +17,7 @@ Language: [中文](README.zh.md) · English
 
 **Version 1.3.0 (build 21)** · [YSK Limited](https://ysk.hk) · [Product page](https://ysk.hk/products/ysk-cold-wallet-simulator)
 
-[Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) · [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) · [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk) · [CWS Proxy macOS (.dmg)](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg) · [Ubuntu .deb (amd64)](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/hk.ysk.cws.proxy_1.3.0%2Bbuild21-1_amd64.deb) · [Ubuntu .deb (arm64)](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/hk.ysk.cws.proxy_1.3.0%2Bbuild21-1_arm64.deb)
+[Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) · [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) · [Mac App Store (Cold Wallet Simulator Proxy)](https://apps.apple.com/us/app/cold-wallet-simulator-proxy/id6828389795) · [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk) · [CWS Proxy macOS (.dmg)](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg) · [Ubuntu .deb (amd64)](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/hk.ysk.cws.proxy_1.3.0%2Bbuild21-1_amd64.deb) · [Ubuntu .deb (arm64)](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/hk.ysk.cws.proxy_1.3.0%2Bbuild21-1_arm64.deb)
 
 Prefer Google Play. The APK is a sideload and may require allowing unknown sources. The App Store listing is free, requires iOS 16.4 or later, and is iPhone-focused. This repository does not attach an IPA.
 
@@ -45,7 +45,7 @@ Version 1.3.0 (build 21). It adds Wired USB phone emulation (`CWSU` loopback tun
 | --- | --- |
 | Android phone | Preferred: [Google Play](https://play.google.com/store/apps/details?id=hk.ysk.cws) (`hk.ysk.cws`) · [APK](https://ysk.hk/downloads/CWS-1.3.0-21.apk) |
 | iOS phone | [App Store](https://apps.apple.com/us/app/cws-cold-wallet-simulator/id6826850492) |
-| CWS Proxy, macOS | [CWS-Proxy-1.3.0-arm64.dmg](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg) (Apple silicon, macOS 13.0+; Developer ID signed & Apple notarized, zero-CLI Wired USB + Bluetooth). Mac App Store: Coming soon. Source build: [docs/proxy-macos.md](docs/proxy-macos.md). |
+| CWS Proxy, macOS | [CWS-Proxy-1.3.0-arm64.dmg](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg) (Apple silicon, macOS 13.0+; Developer ID signed & Apple notarized, zero-CLI Wired USB + Bluetooth). Also on the [Mac App Store](https://apps.apple.com/us/app/cold-wallet-simulator-proxy/id6828389795) as **Cold Wallet Simulator Proxy** (Apple currently reports version 1.1.19; that listing is not the GitHub 1.3.0 installer). Source build: [docs/proxy-macos.md](docs/proxy-macos.md). |
 | CWS Proxy, Ubuntu | Package `hk.ysk.cws.proxy` for Ubuntu 22.04 & 24.04 (`glibc >= 2.34`): [amd64 .deb](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/hk.ysk.cws.proxy_1.3.0%2Bbuild21-1_amd64.deb) · [arm64 .deb](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/hk.ysk.cws.proxy_1.3.0%2Bbuild21-1_arm64.deb) (or build from source with `bash apps/proxy/linux/build-deb.sh`). Installs `cws-proxy` and `99-cws-uhid.rules`. See [Ubuntu package](#ubuntu-package). |
 | CWS Proxy, other Linux | No package. From source: `yarn proxy`, after the `uhid` rule in Quick start. |
 | CWS Proxy, Windows | No packaged download. From source: `yarn proxy` after building `@cws/native-proxy`. Virtual HID is not implemented on Windows, so this does not create a USB HID device. The local page is `http://127.0.0.1:8788`. |
@@ -228,7 +228,7 @@ What was run, and what was not, is in [docs/testing.md](docs/testing.md). In Oct
 | --- | --- |
 | [README.zh.md](README.zh.md) | 中文產品頁：同一版本、警告、下載與文件索引 |
 | [docs/wired-usb.md](docs/wired-usb.md) | Wired USB mode (`usbmuxd` & `ADB` tunnel to CWS Proxy) |
-| [docs/proxy-macos.md](docs/proxy-macos.md) | Build CWS Proxy on macOS. Not on the Mac App Store yet |
+| [docs/proxy-macos.md](docs/proxy-macos.md) | Build CWS Proxy on macOS. Also listed on the Mac App Store |
 | [docs/security.md](docs/security.md) | Public security statement |
 | [docs/testing.md](docs/testing.md) | What was tested, and what was not |
 | [docs/releases/README.md](docs/releases/README.md) | Release notes index |

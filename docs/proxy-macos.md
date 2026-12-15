@@ -14,9 +14,9 @@ A local **Debug** `CWS Proxy.app` for Apple silicon. On macOS, virtual HID is th
 
 ## Direct `.dmg` installer & Mac App Store status
 
-For end-users on Apple silicon (macOS 13.0 or later), download the Developer ID signed & Apple notarized Direct installer from [GitHub Release v1.3.0 (`CWS-Proxy-1.3.0-arm64.dmg`)](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg) (SHA-256 `0b2ac7a65d800ee7c91ebd1824b9d6b35bc736a9de4272ef47f3f657d0e61542`). The Mac App Store listing is coming soon. The remainder of this page covers building from source.
+For end-users on Apple silicon (macOS 13.0 or later), download the Developer ID signed and Apple-notarized Direct installer from [GitHub Release v1.3.0 (`CWS-Proxy-1.3.0-arm64.dmg`)](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg) (SHA-256 `0b2ac7a65d800ee7c91ebd1824b9d6b35bc736a9de4272ef47f3f657d0e61542`). CWS Proxy is listed on the [Mac App Store](https://apps.apple.com/us/app/cold-wallet-simulator-proxy/id6828389795) as **Cold Wallet Simulator Proxy**. Apple currently reports that listing as version 1.1.19; it is not the GitHub 1.3.0 installer. The remainder of this page covers building from source.
 
-Screenshot sets for that submission live in [store/cws-proxy-macos/README.md](store/cws-proxy-macos/README.md). They are not a packaged build.
+Screenshot sets for the Mac App Store listing live in [store/cws-proxy-macos/README.md](store/cws-proxy-macos/README.md). They are not a packaged build.
 
 ## Prerequisites
 
@@ -160,9 +160,9 @@ CWS Proxy 套件識別碼 `hk.ysk.cws.proxy` · 版本 **1.3.0（組建編號 21
 
 ### 官網直裝 `.dmg` 與 Mac App Store 狀態
 
-Apple silicon（macOS 13.0 或更新）一般用戶可直接從 [GitHub Release v1.3.0 下載 `CWS-Proxy-1.3.0-arm64.dmg`](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg)（已完成 Developer ID 簽署及 Apple 公證，SHA-256 `0b2ac7a65d800ee7c91ebd1824b9d6b35bc736a9de4272ef47f3f657d0e61542`）。Mac App Store 版本即將推出。下文說明如何從原始碼組建及打包。
+Apple silicon（macOS 13.0 或更新）一般用戶可直接從 [GitHub Release v1.3.0 下載 `CWS-Proxy-1.3.0-arm64.dmg`](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg)（已完成 Developer ID 簽署及 Apple 公證，SHA-256 `0b2ac7a65d800ee7c91ebd1824b9d6b35bc736a9de4272ef47f3f657d0e61542`）。CWS Proxy 亦已於 [Mac App Store](https://apps.apple.com/hk/app/%E5%86%B7%E9%8C%A2%E5%8C%85%E6%A8%A1%E6%93%AC%E5%99%A8%E6%A9%8B%E6%8E%A5/id6828389795) 上架，名稱為「冷錢包模擬器橋接」。Apple 目前顯示該商店版本為 1.1.19，並非上文的 GitHub 1.3.0 安裝映像。下文說明如何從原始碼組建及打包。
 
-該次提交用的截圖在 [store/cws-proxy-macos/README.md](store/cws-proxy-macos/README.md)。那些圖不是已封裝的組建。
+Mac App Store 上架所用的截圖見 [store/cws-proxy-macos/README.md](store/cws-proxy-macos/README.md)。那些圖不是已封裝的組建。
 
 ### 所需環境
 

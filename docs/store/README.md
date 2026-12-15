@@ -14,4 +14,4 @@ Upload **one folder per localization**. Do not mix frames from two locales into 
 
 Scene list, captions, and the rule that frames contain no seed: [cws-proxy-macos/README.md](cws-proxy-macos/README.md).
 
-The Mac App Store build is still coming soon. The HID Virtual Device App Store entitlement is still Submitted. These folders are the screenshot sets for that submission. They are not a packaged build, and this repository does not publish a macOS installer URL.
+CWS Proxy is listed on the Mac App Store as **Cold Wallet Simulator Proxy** / 「冷錢包模擬器橋接」 ([United States](https://apps.apple.com/us/app/cold-wallet-simulator-proxy/id6828389795), [Hong Kong](https://apps.apple.com/hk/app/%E5%86%B7%E9%8C%A2%E5%8C%85%E6%A8%A1%E6%93%AC%E5%99%A8%E6%A9%8B%E6%8E%A5/id6828389795)). Apple currently reports version 1.1.19. These folders are the screenshot sets for App Store Connect. They are not a packaged build. The Developer ID notarized installer is [CWS-Proxy-1.3.0-arm64.dmg](https://github.com/yanshekki/ysk-cold-wallet-simulator/releases/download/v1.3.0/CWS-Proxy-1.3.0-arm64.dmg).
