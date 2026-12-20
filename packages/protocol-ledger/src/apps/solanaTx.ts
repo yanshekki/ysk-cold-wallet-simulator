@@ -2,13 +2,14 @@ import { concatBytes } from '../bytes';
 import { base58 } from '@scure/base';
 
 /**
- * Solana message parse matching trezor-firmware `core/v2.13.1`
- * (`4289e23b317e98ab6a5e8237723e0cd57f44934c`)
+ * Solana message parse matching trezor-firmware `core/v2.13.2`
+ * (`ac0b9396ef4f54b5d546758159ab7bb6aeb2529b`)
  * `core/src/apps/solana/transaction/__init__.py` and `parse.py`.
  *
  * Legacy / v0 compact-u16 bodies, plus SIMD-0385 v1 (header `0x81`, config mask,
  * instruction headers then payloads). Sysvar slot checks follow
  * `instruction.py` `SYSVAR_ACCOUNTS` and named account templates.
+ * `allow_alt_sysvars` is true except for Stake program instructions.
  */
 
 export const SOLANA_SYSTEM_PROGRAM_ID = '11111111111111111111111111111111';
@@ -22,6 +23,7 @@ export const SOLANA_STAKE_HISTORY_SYSVAR_ID = 'SysvarStakeHistory111111111111111
 export const SOLANA_RECENT_BLOCKHASHES_SYSVAR_ID = 'SysvarRecentB1ockHashes11111111111111111111';
 
 const SYSTEM_TRANSFER = 2;
+const SYSTEM_ADVANCE_NONCE = 4;
 const CONFIG_PRIORITY_FEE = 0b00011;
 const CONFIG_COMPUTE_UNIT_LIMIT = 0b00100;
 const CONFIG_LOADED_ACCOUNTS_DATA_SIZE_LIMIT = 0b01000;
@@ -399,6 +401,7 @@ export function checkSolanaSysvarAccounts(tx: ParsedSolanaTransaction): boolean 
     const instructionId = readInstructionId(programId, instruction.data);
     const key = instructionId == null ? 'none' : String(instructionId);
     const slots = SYSVAR_SLOTS[programId]?.[key] ?? [];
+    const allowAltSysvars = programId !== SOLANA_STAKE_PROGRAM_ID;
     for (const slot of slots) {
       const account = instruction.accounts[slot.index];
       if (account == null) {
@@ -407,6 +410,12 @@ export function checkSolanaSysvarAccounts(tx: ParsedSolanaTransaction): boolean 
       const resolved = combined[account];
       if (!resolved) {
         return false;
+      }
+      if (resolved.kind === 'lookup') {
+        if (!allowAltSysvars) {
+          return false;
+        }
+        continue;
       }
       if (resolved.kind !== 'static' || !same32(resolved.pubkey, SYSVAR_PUBKEYS[slot.name])) {
         return false;
@@ -520,6 +529,43 @@ export function encodeV1SystemTransfer(input: {
     u64le(input.priorityFee),
     Uint8Array.of(2, 2, 12, 0),
     Uint8Array.of(0, 1),
+    data,
+  );
+}
+
+/**
+ * System Program Advance Nonce Account (instruction 4). The recent-blockhashes
+ * sysvar is account slot 1, matching `instruction.py` `allow_alt_sysvars=True`.
+ */
+export function encodeLegacySystemAdvanceNonce(input: {
+  nonceAccount: Uint8Array;
+  authority: Uint8Array;
+  sysvar: Uint8Array;
+  lookups?: { table: Uint8Array; rw: number[] };
+}): Uint8Array {
+  const data = u32le(SYSTEM_ADVANCE_NONCE);
+  if (input.lookups) {
+    return concatBytes(
+      Uint8Array.of(0x80, 1, 0, 1, 3),
+      input.nonceAccount,
+      input.authority,
+      SYSTEM_PROGRAM,
+      new Uint8Array(32),
+      Uint8Array.of(1, 2, 3, 0, 3, 1, 4),
+      data,
+      Uint8Array.of(1),
+      input.lookups.table,
+      Uint8Array.of(input.lookups.rw.length, ...input.lookups.rw, 0),
+    );
+  }
+  return concatBytes(
+    Uint8Array.of(1, 0, 1, 4),
+    input.nonceAccount,
+    input.authority,
+    input.sysvar,
+    SYSTEM_PROGRAM,
+    new Uint8Array(32),
+    Uint8Array.of(1, 3, 3, 0, 2, 1, 4),
     data,
   );
 }

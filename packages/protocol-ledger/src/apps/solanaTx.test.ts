@@ -5,10 +5,12 @@ import { concatBytes } from '../bytes';
 import {
   checkSolanaSysvarAccounts,
   encodeLegacyStakeInitialize,
+  encodeLegacySystemAdvanceNonce,
   encodeLegacySystemTransfer,
   encodeV1SystemTransfer,
   parseSolanaTransaction,
   SOLANA_CLOCK_SYSVAR_ID,
+  SOLANA_RECENT_BLOCKHASHES_SYSVAR_ID,
   SOLANA_RENT_SYSVAR_ID,
   validateTrezorSolanaTransaction,
 } from './solanaTx';
@@ -19,7 +21,7 @@ const BLOCKHASH = Uint8Array.from({ length: 32 }, (_, index) => (index === 31 ? 
 const LAMPORTS = 1_000_000_000n;
 const PRIORITY_FEE = 123456789n;
 
-describe('Solana SIMD-0385 v1 and sysvar slots (trezor-firmware core/v2.13.1)', () => {
+describe('Solana SIMD-0385 v1 and sysvar slots (trezor-firmware core/v2.13.2)', () => {
   it('parses a v1 system transfer and keeps the priority-fee config', () => {
     const serialized = encodeV1SystemTransfer({
       payer: PAYER,
@@ -105,7 +107,7 @@ describe('Solana SIMD-0385 v1 and sysvar slots (trezor-firmware core/v2.13.1)', 
     expect(validateTrezorSolanaTransaction(serialized)).toBe(false);
   });
 
-  it('rejects a lookup-table reference in a sysvar slot', () => {
+  it('rejects a lookup-table reference in a Stake sysvar slot', () => {
     const serialized = encodeLegacyStakeInitialize({
       stakeAccount: PAYER,
       sysvar: base58.decode(SOLANA_RENT_SYSVAR_ID),
@@ -117,6 +119,33 @@ describe('Solana SIMD-0385 v1 and sysvar slots (trezor-firmware core/v2.13.1)', 
     expect(parsed!.lookupTableCount).toBe(1);
     expect(checkSolanaSysvarAccounts(parsed!)).toBe(false);
     expect(validateTrezorSolanaTransaction(serialized)).toBe(false);
+  });
+
+  it('accepts a static System Advance Nonce sysvar slot', () => {
+    const serialized = encodeLegacySystemAdvanceNonce({
+      nonceAccount: PAYER,
+      authority: RECIPIENT,
+      sysvar: base58.decode(SOLANA_RECENT_BLOCKHASHES_SYSVAR_ID),
+    });
+    const parsed = parseSolanaTransaction(serialized);
+    expect(parsed).not.toBeNull();
+    expect(checkSolanaSysvarAccounts(parsed!)).toBe(true);
+    expect(validateTrezorSolanaTransaction(serialized)).toBe(true);
+  });
+
+  it('accepts a lookup-table sysvar on System Advance Nonce', () => {
+    const serialized = encodeLegacySystemAdvanceNonce({
+      nonceAccount: PAYER,
+      authority: RECIPIENT,
+      sysvar: base58.decode(SOLANA_RECENT_BLOCKHASHES_SYSVAR_ID),
+      lookups: { table: new Uint8Array(32).fill(9), rw: [0] },
+    });
+    const parsed = parseSolanaTransaction(serialized);
+    expect(parsed).not.toBeNull();
+    expect(parsed!.version).toBe(0);
+    expect(parsed!.lookupTableCount).toBe(1);
+    expect(checkSolanaSysvarAccounts(parsed!)).toBe(true);
+    expect(validateTrezorSolanaTransaction(serialized)).toBe(true);
   });
 
   it('signs the v1 bytes, not a re-encoded legacy body', () => {

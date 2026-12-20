@@ -7,9 +7,11 @@ import {
   deriveEd25519PrivateKeyFromSeed,
   ed25519PublicKey,
   encodeLegacyStakeInitialize,
+  encodeLegacySystemAdvanceNonce,
   encodeLegacySystemTransfer,
   encodeV1SystemTransfer,
   SOLANA_CLOCK_SYSVAR_ID,
+  SOLANA_RECENT_BLOCKHASHES_SYSVAR_ID,
 } from '@cws/protocol-ledger';
 import { base58 } from '@scure/base';
 import { asBytes, concatBytes, encodeUtf8, equalBytes, randomBytes } from './bytes';
@@ -55,6 +57,7 @@ import {
 } from './messages';
 import {
   decodeFields,
+  encodeBool,
   encodeBytes,
   encodeMessage,
   encodeRepeatedUint32,
@@ -241,7 +244,7 @@ describe('TrezorThpProtocolHandler', () => {
     expect(decoded.initialized).toBe(true);
     expect(decoded.major).toBe(2);
     expect(decoded.minor).toBe(13);
-    expect(decoded.patch).toBe(1);
+    expect(decoded.patch).toBe(2);
   });
 
   it('exports the foundation Ethereum address after confirm', async () => {
@@ -334,6 +337,41 @@ describe('TrezorThpProtocolHandler', () => {
     const unknown = await host.app(999, new Uint8Array());
     expect(unknown.type).toBe(MessageType.Failure);
     expect(decodeFailure(unknown.payload).code).toBe(FailureType.UnexpectedMessage);
+  });
+
+  it('returns UnexpectedMessage for Tezos messages removed in 2.13.2', async () => {
+    const host = new ThpHost();
+    await host.allocate();
+    await host.handshake();
+    await host.pair();
+    await host.app(MessageType.ThpEndRequest, new Uint8Array());
+    const path = encodeRepeatedUint32(1, [0x8000002c, 0x800006c1, 0x80000000]);
+    for (const type of [MessageType.TezosGetAddress, MessageType.TezosSignTx]) {
+      const reply = await host.app(type, path);
+      expect(reply.type).toBe(MessageType.Failure);
+      expect(decodeFailure(reply.payload)).toEqual({
+        code: FailureType.UnexpectedMessage,
+        message: `Unsupported message ${type}`,
+      });
+    }
+  });
+
+  it('rejects GetPublicKey XPUB display with a mismatched curve', async () => {
+    const host = new ThpHost();
+    await host.allocate();
+    await host.handshake();
+    await host.pair();
+    await host.app(MessageType.ThpEndRequest, new Uint8Array());
+    const reply = await host.app(
+      MessageType.GetPublicKey,
+      concatBytes(
+        encodeRepeatedUint32(1, [0x80000054, 0x80000000, 0x80000000]),
+        encodeString(2, 'ed25519'),
+        encodeBool(3, true),
+      ),
+    );
+    expect(reply.type).toBe(MessageType.Failure);
+    expect(decodeFailure(reply.payload)).toEqual({ code: FailureType.DataError, message: 'Mismatched curve' });
   });
 
   it('exports a Stellar G-address after confirm', async () => {
@@ -538,6 +576,28 @@ describe('TrezorThpProtocolHandler', () => {
     expect(ed25519.verify(signature!, serialized, ed25519PublicKey(privateKey))).toBe(true);
     const legacy = encodeLegacySystemTransfer({ payer, recipient, lamports: 1_000_000_000n });
     expect(ed25519.verify(signature!, legacy, ed25519PublicKey(privateKey))).toBe(false);
+  });
+
+  it('accepts a Solana System nonce sysvar loaded from an address lookup table', async () => {
+    const host = new ThpHost();
+    await host.allocate();
+    await host.handshake();
+    await host.pair();
+    await host.app(MessageType.ThpEndRequest, new Uint8Array());
+    const serialized = encodeLegacySystemAdvanceNonce({
+      nonceAccount: Uint8Array.from({ length: 32 }, (_, index) => (index === 0 ? 1 : 0)),
+      authority: Uint8Array.from({ length: 32 }, (_, index) => (index === 0 ? 2 : 0)),
+      sysvar: base58.decode(SOLANA_RECENT_BLOCKHASHES_SYSVAR_ID),
+      lookups: { table: new Uint8Array(32).fill(9), rw: [0] },
+    });
+    const start = await host.app(
+      MessageType.SolanaSignTx,
+      concatBytes(
+        encodeRepeatedUint32(1, [0x8000002c, 0x800001f5, 0x80000000]),
+        encodeBytes(2, serialized),
+      ),
+    );
+    expect(start.type).toBe(MessageType.ButtonRequest);
   });
 
   it('rejects a Solana sysvar-slot mismatch as DataError Invalid transaction', async () => {

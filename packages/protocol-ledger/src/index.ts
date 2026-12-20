@@ -154,10 +154,12 @@ export {
 export {
   checkSolanaSysvarAccounts,
   encodeLegacyStakeInitialize,
+  encodeLegacySystemAdvanceNonce,
   encodeLegacySystemTransfer,
   encodeV1SystemTransfer,
   parseSolanaTransaction,
   SOLANA_CLOCK_SYSVAR_ID,
+  SOLANA_RECENT_BLOCKHASHES_SYSVAR_ID,
   SOLANA_RENT_SYSVAR_ID,
   validateTrezorSolanaTransaction,
 } from './apps/solanaTx';

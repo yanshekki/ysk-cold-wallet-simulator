@@ -1965,19 +1965,37 @@ const TREZOR: LabAction[] = [
     id: 'tz-xtz-addr',
     brand: 'trezor',
     section: 'family',
-    en: 'XTZ GetAddress',
-    zh: 'XTZ 匯出地址',
+    en: 'XTZ GetAddress (removed 2.13.2)',
+    zh: 'XTZ 匯出地址（2.13.2 已移除）',
     editor: { path: pathString(PATH_XTZ) },
-    run: tzCall(TrezorMessageType.TezosGetAddress, PATH_XTZ, trezorEncodeUint32(2, 1)),
+    run: async (host, draft) => {
+      try {
+        return await tzCall(TrezorMessageType.TezosGetAddress, PATH_XTZ, trezorEncodeUint32(2, 1))(host, draft);
+      } catch (error) {
+        if (error instanceof Error && error.message.includes('Unsupported message 150')) {
+          return error.message;
+        }
+        throw error;
+      }
+    },
   },
   {
     id: 'tz-xtz-sign',
     brand: 'trezor',
     section: 'family',
-    en: 'XTZ SignTx',
-    zh: 'XTZ 簽署',
+    en: 'XTZ SignTx (removed 2.13.2)',
+    zh: 'XTZ 簽署（2.13.2 已移除）',
     editor: { path: pathString(PATH_XTZ), hex: 'cafebabe' },
-    run: tzSign(TrezorMessageType.TezosSignTx, PATH_XTZ, hexToBytes('0xcafebabe')),
+    run: async (host, draft) => {
+      try {
+        return await tzSign(TrezorMessageType.TezosSignTx, PATH_XTZ, hexToBytes('0xcafebabe'))(host, draft);
+      } catch (error) {
+        if (error instanceof Error && error.message.includes('Unsupported message 152')) {
+          return error.message;
+        }
+        throw error;
+      }
+    },
   },
   {
     id: 'tz-bnb-addr',
