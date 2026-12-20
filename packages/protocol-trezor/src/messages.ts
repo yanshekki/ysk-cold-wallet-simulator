@@ -548,6 +548,22 @@ export function decodePathBytes(payload: Uint8Array, bytesField = 2): {
   };
 }
 
+/** `GetPublicKey` (`messages-bitcoin.proto`): curve 2, show_display 3, coin_name 4. */
+export function decodeGetPublicKey(payload: Uint8Array): {
+  addressN: number[];
+  ecdsaCurveName?: string;
+  showDisplay: boolean;
+  coinName: string;
+} {
+  const fields = decodeFields(payload);
+  return {
+    addressN: readPackedOrRepeatedUint32(fields, 1),
+    ecdsaCurveName: readOptionalString(fields, 2),
+    showDisplay: readOptionalBool(fields, 3) === true,
+    coinName: readOptionalString(fields, 4) ?? 'Bitcoin',
+  };
+}
+
 export function decodeEthereumSignTx(payload: Uint8Array): {
   addressN: number[];
   nonce: Uint8Array;

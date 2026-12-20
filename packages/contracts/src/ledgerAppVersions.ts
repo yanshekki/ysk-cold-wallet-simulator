@@ -8,7 +8,8 @@ import type { LedgerInstalledApp } from './ledgerApps';
  * Device version ids: Nano X 9, Stax 17, Flex 135, Nano G5 (Apex P) 136.
  * 1.24.0 appended 22 Nov 2026 for apps Manager lists on those devices; by-target
  * defaults are unchanged. Avalanche 1.4.24 and Tron 0.8.2 / 0.8.3 appended
- * 29 Nov 2026 the same way; by-target stays 1.4.22 / 0.7.10.
+ * 29 Nov 2026 the same way; Avalanche 1.4.25 appended 20 Dec 2026; by-target
+ * stays 1.4.22 / 0.7.10.
  * Only MAJOR.MINOR.PATCH with each component in 0..255. Cardano 7.0.0 is
  * Ledger's club provider (3) and is not in this default catalog.
  */

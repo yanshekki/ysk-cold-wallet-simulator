@@ -116,6 +116,7 @@ import {
   decodeCardanoTxInput,
   decodeEthereumSignTypedData,
   decodeEthereumSignTypedHash,
+  decodeGetPublicKey,
   decodePathBytes,
   decodePairingRequest,
   decodeSelectMethod,
@@ -881,9 +882,16 @@ export class TrezorThpProtocolHandler implements ProtocolHandler {
   }
 
   private handleBtcGetPublicKey(sessionId: number, payload: Uint8Array): Uint8Array {
-    const decoded = decodePathBytes(payload);
+    const decoded = decodeGetPublicKey(payload);
     if (decoded.addressN.length === 0) {
       return encodeL4(sessionId, MessageType.Failure, encodeFailure(FailureType.DataError, 'Missing BIP32 path'));
+    }
+    // trezor-firmware core/v2.13.2 `apps/bitcoin/get_public_key.py`:
+    // `if msg.show_display and curve_name != coin.curve_name: raise DataError("Mismatched curve")`.
+    // CWS Bitcoin GetPublicKey always derives secp256k1, matching coininfo Bitcoin.
+    const curveName = decoded.ecdsaCurveName || 'secp256k1';
+    if (decoded.showDisplay && curveName !== 'secp256k1') {
+      return encodeL4(sessionId, MessageType.Failure, encodeFailure(FailureType.DataError, 'Mismatched curve'));
     }
     this.pending = {
       kind: 'btc-pubkey',

@@ -2,7 +2,7 @@
   "expo": {
     "name": "CWS",
     "slug": "ysk-cold-wallet-simulator",
-    "version": "1.3.0",
+    "version": "1.3.1",
     "orientation": "portrait",
     "scheme": "cws",
     "userInterfaceStyle": "dark",
@@ -58,7 +58,7 @@
     ],
     "android": {
       "package": "hk.ysk.cws",
-      "versionCode": 21,
+      "versionCode": 22,
       "label": "CWS",
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "resize",
@@ -100,7 +100,7 @@
     },
     "ios": {
       "bundleIdentifier": "hk.ysk.cws",
-      "buildNumber": "21",
+      "buildNumber": "22",
       "appleTeamId": "K897VVZW77",
       "infoPlist": {
         "CFBundleDisplayName": "CWS",

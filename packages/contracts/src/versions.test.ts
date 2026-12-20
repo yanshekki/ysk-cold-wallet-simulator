@@ -22,7 +22,7 @@ const EXPECTED = {
     pro2: { firmware: '1.0.3', ble: '1.0.22' },
     neo: { firmware: '1.0.3', ble: '1.0.22' },
   },
-  trezor: { major: 2, minor: 13, patch: 1 },
+  trezor: { major: 2, minor: 13, patch: 2 },
 };
 
 describe('firmware catalog', () => {
@@ -56,7 +56,7 @@ describe('firmware catalog', () => {
     }
   });
 
-  it('reports Trezor Safe 7 2.13.1', () => {
+  it('reports Trezor Safe 7 2.13.2', () => {
     expect(TREZOR_FIRMWARE).toEqual(EXPECTED.trezor);
   });
 });
