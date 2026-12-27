@@ -66,6 +66,11 @@ export type CardanoTxWire = {
   body: Uint8Array;
   /** v8 `serializeTxInitData`. Absent on the v7 stage wire. */
   init?: Uint8Array;
+  /**
+   * Resolved SIGN_TX signing mode. AUTO is replaced by PLUTUS before this is
+   * stored. Payer modes 0x0A/0x0B need Cardano 8.1.0.
+   */
+  signingMode?: number;
   /** True after v7 INIT until CONFIRM. Later 0x10 is a new v8 INIT. */
   v7Open?: boolean;
   /** CIP-36 auxiliary hash, body field 7. Set after the last P1 `13` APDU. */

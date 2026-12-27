@@ -381,14 +381,17 @@ async function handleSignHash(apdu: Apdu, ctx: AvaxContext): Promise<Uint8Array>
     if (pathSw !== null) {
       return encodeResponse(new Uint8Array(), pathSw);
     }
-    if (parsed.rest.length < 32) {
+    // `sign_hash.rs` `parse_hash` / `start_sign`: `rem.len() != SIGN_HASH_SIZE`.
+    // Extra bytes are not ignored. CWS maps both short and long to 0x6700, the
+    // same SW existing short-hash tests already use (`start_sign` WrongLength).
+    if (parsed.rest.length !== 32) {
       return encodeResponse(new Uint8Array(), SW_WRONG_LENGTH);
     }
     const blindSw = avaxHashBlindSignStatus(parsed.components);
     if (blindSw !== null) {
       return encodeResponse(new Uint8Array(), blindSw);
     }
-    const hash = parsed.rest.subarray(0, 32);
+    const hash = parsed.rest.slice();
     const path = avaxPath(ctx, parsed.path);
     const ok = await ctx.confirmation.confirm({
       brand: 'ledger',

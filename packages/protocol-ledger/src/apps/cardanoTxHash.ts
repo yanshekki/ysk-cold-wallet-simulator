@@ -19,8 +19,9 @@ import {
  *
  * An arbitrary auxiliary hash (type 0) is field 7. CIP-36 registration (type 1)
  * uses the hash from `aux_data_hash_builder.c`, passed in as `auxHash`. Pool
- * registration (certificate type 3) and voting procedures (field 19) follow
- * the same hash builder. Unknown certificate types still fail closed.
+ * registration (certificate type 3), pool retirement (type 4), and voting
+ * procedures (field 19) follow the same hash builder. Unknown certificate types
+ * still fail closed.
  */
 
 const INCLUDED_NO = 0x01;
@@ -61,6 +62,8 @@ const VOTER_POOL_PATH = 104;
 export type CardanoTxInit = {
   tagCborSets: boolean;
   networkId: number;
+  /** `txSigningMode` from SIGN_TX INIT. LedgerHQ/app-cardano `tx.h`. */
+  signingMode: number;
   inputs: number;
   outputs: number;
   includeTtl: boolean;
@@ -233,7 +236,8 @@ export function parseCardanoTxInit(data: Uint8Array): CardanoTxInit | null {
   if (options == null || networkId == null || cursor.u32() == null) {
     return null;
   }
-  if (cursor.u8() == null) {
+  const signingMode = cursor.u8();
+  if (signingMode == null) {
     return null;
   }
   const inputs = cursor.u16();
@@ -306,6 +310,7 @@ export function parseCardanoTxInit(data: Uint8Array): CardanoTxInit | null {
   return {
     tagCborSets: (options & 1n) === 1n,
     networkId,
+    signingMode,
     inputs,
     outputs,
     includeTtl,
@@ -568,6 +573,19 @@ async function readCertificate(
   }
   if (type === 3) {
     return readPoolRegistration(cursor, ctx, networkId, tagSets);
+  }
+  if (type === 4) {
+    const credential = await readCredential(cursor, ctx);
+    const epoch = cursor.u64();
+    if (!credential || epoch == null || credential.type !== 0) {
+      return null;
+    }
+    return concatBytes(
+      cborType(4, 3n),
+      cborUnsigned(4n),
+      cborBytes(credential.hash),
+      cborUnsigned(epoch),
+    );
   }
   if (type === 7 || type === 8) {
     const credential = await readCredential(cursor, ctx);

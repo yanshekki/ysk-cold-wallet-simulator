@@ -230,6 +230,16 @@ describe('Ledger Avalanche 1.4.25 sign-hash blind signing and SIGN_MSG root', ()
     expect(session.rootPath).toBeUndefined();
   });
 
+  it('SIGN_HASH FIRST requires exactly 32 hash bytes on every modeled version', async () => {
+    for (const version of ['1.4.22', '1.4.24', '1.4.25'] as const) {
+      setLedgerVersionPicks({ avalanche: version });
+      const extra = concatBytes(encodePath(ROOT_XP), HASH, Uint8Array.of(0xff));
+      const reply = await handleAvalancheApdu(parseApdu(encodeApdu(0x80, 0x04, 0x01, 0x00, extra)), avaxCtx());
+      expect(statusWord(reply)).toBe(SW_WRONG_LENGTH);
+      expect(reply.length).toBe(2);
+    }
+  });
+
   it('still accepts SIGN_HASH 44\'/60\' on 1.4.24', async () => {
     setLedgerVersionPicks({ avalanche: '1.4.24' });
     const session: AvaxSession = {};

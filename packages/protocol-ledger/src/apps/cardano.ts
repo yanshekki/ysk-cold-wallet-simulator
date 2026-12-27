@@ -19,9 +19,15 @@ import { deriveIcarus, deriveIcarusFromRoot, signIcarus } from './icarus';
 import { handleCardanoDeriveAddress } from './cardanoAddress';
 import { handleCardanoNativeScript } from './cardanoNativeScript';
 import { handleCardanoSignMsg } from './cardanoSignMsg';
-import { cardanoCanonicalTxHash, parseCardanoTxInit } from './cardanoTxHash';
+import { cardanoCanonicalTxHash, parseCardanoTxInit, type CardanoTxInit } from './cardanoTxHash';
 import { CardanoV7Tx } from './cardanoTxV7';
 import { finalizeCip36, parseV8Cip36Delegation, parseV8Cip36Init } from './cardanoAux';
+import {
+  createVoteCastParser,
+  feedVoteCast,
+  voteCastParserDone,
+  type VoteCastParser,
+} from './cardanoCvoteParse';
 
 export type CardanoSession = FamilySession;
 
@@ -157,6 +163,97 @@ function emptyOk(): Uint8Array {
 const SW_TX_BODY = 0x6a80;
 
 const v7Machines = new WeakMap<CardanoTxWire, CardanoV7Tx>();
+const cvoteParsers = new WeakMap<NonNullable<CardanoSession['cardanoCvote']>, VoteCastParser>();
+
+const CARDANO_APP_8_1_0 = '8.1.0';
+const SIGN_MODE_ORDINARY = 0x03;
+const SIGN_MODE_PLUTUS = 0x07;
+const SIGN_MODE_AUTO = 0x08;
+const SIGN_MODE_UNRESTRICTED = 0x09;
+const SIGN_MODE_POOL_REGISTRATION_PAYER = 0x0a;
+const SIGN_MODE_POOL_RETIREMENT_PAYER = 0x0b;
+const SW_SECURITY_CONDITION = 0x6982;
+const SW_INVALID_TX_SIGNING_MODE = 0x6b3c;
+const SW_AMBIGUOUS_TX_SIGNING_MODE = 0x6b3d;
+
+function reportedCardanoVersion(): string {
+  return catalogVersion('cardano', '8.0.8');
+}
+
+function compareAppVersion(a: string, b: string): number {
+  const av = a.split('.').map((part) => Number.parseInt(part, 10) || 0);
+  const bv = b.split('.').map((part) => Number.parseInt(part, 10) || 0);
+  for (let i = 0; i < 3; i += 1) {
+    const diff = (av[i] ?? 0) - (bv[i] ?? 0);
+    if (diff !== 0) {
+      return diff;
+    }
+  }
+  return 0;
+}
+
+function cardanoAppAtLeast(min: string): boolean {
+  return compareAppVersion(reportedCardanoVersion(), min) >= 0;
+}
+
+function isValidTxSigningMode(mode: number): boolean {
+  switch (mode) {
+    case SIGN_MODE_ORDINARY:
+    case 0x04:
+    case 0x05:
+    case 0x06:
+    case SIGN_MODE_PLUTUS:
+    case SIGN_MODE_AUTO:
+    case SIGN_MODE_UNRESTRICTED:
+      return true;
+    case SIGN_MODE_POOL_REGISTRATION_PAYER:
+    case SIGN_MODE_POOL_RETIREMENT_PAYER:
+      return cardanoAppAtLeast(CARDANO_APP_8_1_0);
+    default:
+      return false;
+  }
+}
+
+function hasPlutusIndicator(header: CardanoTxInit): boolean {
+  return (
+    header.collateralInputs > 0 ||
+    header.includeCollateralOutput ||
+    header.includeTotalCollateral ||
+    header.referenceInputs > 0 ||
+    header.includeScriptDataHash
+  );
+}
+
+function payerInitDenied(header: CardanoTxInit, mode: number): boolean {
+  if (header.inputs === 0) {
+    return true;
+  }
+  const forbidden =
+    header.withdrawals !== 0 ||
+    header.mintGroups > 0 ||
+    header.includeScriptDataHash ||
+    header.collateralInputs > 0 ||
+    header.requiredSigners > 0 ||
+    header.includeCollateralOutput ||
+    header.includeTotalCollateral ||
+    header.referenceInputs > 0 ||
+    header.voters > 0 ||
+    header.includeTreasury ||
+    header.includeDonation ||
+    header.aux?.type === 1;
+  if (mode === SIGN_MODE_POOL_REGISTRATION_PAYER) {
+    return forbidden || header.certificates !== 1;
+  }
+  if (mode === SIGN_MODE_POOL_RETIREMENT_PAYER) {
+    return forbidden || header.certificates === 0;
+  }
+  return false;
+}
+
+/** `bip44_classifyPath` PATH_ORDINARY_PAYMENT_KEY: 1852'/44' + 1815' + hardened account + chain 0/1. */
+function isOrdinaryPaymentKeyPath(path: string): boolean {
+  return /^m\/(1852|44)'\/1815'\/\d+'\/[01]\/\d+'?$/.test(path);
+}
 
 /**
  * v7 INIT is P1 0x01. v8 INIT is P1 0x10. A host that only speaks 7.2.1,
@@ -200,6 +297,31 @@ async function signTransactionV8(
   session: CardanoSession,
 ): Promise<Uint8Array> {
   if (apdu.p1 === V8_INIT) {
+    const header = parseCardanoTxInit(apdu.data);
+    if (header) {
+      if (!isValidTxSigningMode(header.signingMode)) {
+        session.cardanoTx = undefined;
+        return encodeResponse(new Uint8Array(), SW_INVALID_TX_SIGNING_MODE);
+      }
+      let signingMode = header.signingMode;
+      if (signingMode === SIGN_MODE_AUTO) {
+        if (!hasPlutusIndicator(header)) {
+          session.cardanoTx = undefined;
+          return encodeResponse(new Uint8Array(), SW_AMBIGUOUS_TX_SIGNING_MODE);
+        }
+        signingMode = SIGN_MODE_PLUTUS;
+      }
+      if (
+        (signingMode === SIGN_MODE_POOL_REGISTRATION_PAYER ||
+          signingMode === SIGN_MODE_POOL_RETIREMENT_PAYER) &&
+        payerInitDenied(header, signingMode)
+      ) {
+        session.cardanoTx = undefined;
+        return encodeResponse(new Uint8Array(), SW_SECURITY_CONDITION);
+      }
+      session.cardanoTx = { protocol: 'v8', body: new Uint8Array(), init: apdu.data, signingMode };
+      return emptyOk();
+    }
     session.cardanoTx = { protocol: 'v8', body: new Uint8Array(), init: apdu.data };
     return emptyOk();
   }
@@ -379,7 +501,6 @@ async function confirmTx(ctx: FamilyContext, body: Uint8Array): Promise<boolean>
  * `MAX_OPCERT_LENGTH` is 32 + 8 + 8 + sizeof(bip44_path_t). That struct is 24 bytes.
  */
 const MAX_OPCERT_LENGTH = 72;
-const SW_SECURITY_CONDITION = 0x6982;
 const SW_OPCERT_KES = 0x6b10;
 const SW_OPCERT_PERIOD = 0x6b11;
 const SW_OPCERT_COUNTER = 0x6b12;
@@ -506,6 +627,17 @@ function cvoteInit(apdu: Apdu, session: CardanoSession): Uint8Array {
     remaining,
     body: chunk.slice(),
   };
+  if (cardanoAppAtLeast(CARDANO_APP_8_1_0)) {
+    const tag = chunk[33] ?? 0;
+    if (tag !== 1 && tag !== 2) {
+      return cvoteFail(session, SW_CVOTE_TAG);
+    }
+    const parser = createVoteCastParser();
+    if (!feedVoteCast(parser, chunk) || (remaining === 0 && !voteCastParserDone(parser))) {
+      return cvoteFail(session, SW_CVOTE_LENGTH);
+    }
+    cvoteParsers.set(session.cardanoCvote, parser);
+  }
   return emptyOk();
 }
 
@@ -522,6 +654,12 @@ function cvoteChunk(apdu: Apdu, session: CardanoSession): Uint8Array {
   vote.body = concatBytes(vote.body, apdu.data);
   vote.remaining = remaining;
   vote.state = remaining === 0 ? 'confirm' : 'chunk';
+  if (cardanoAppAtLeast(CARDANO_APP_8_1_0)) {
+    const parser = cvoteParsers.get(vote);
+    if (!parser || !feedVoteCast(parser, apdu.data) || (remaining === 0 && !voteCastParserDone(parser))) {
+      return cvoteFail(session, SW_CVOTE_LENGTH);
+    }
+  }
   return emptyOk();
 }
 
@@ -583,6 +721,13 @@ async function signWitness(
     return encodeResponse(new Uint8Array(), SW_WRONG_LENGTH);
   }
   path = ctx.confirmation.resolvePath?.(path, ['ada']) ?? path;
+  if (
+    (tx.signingMode === SIGN_MODE_POOL_REGISTRATION_PAYER ||
+      tx.signingMode === SIGN_MODE_POOL_RETIREMENT_PAYER) &&
+    !isOrdinaryPaymentKeyPath(path)
+  ) {
+    return encodeResponse(new Uint8Array(), SW_SECURITY_CONDITION);
+  }
   const ok = await confirm(ctx, {
     kind: 'sign',
     title: 'Sign Cardano witness',
